@@ -12,8 +12,8 @@ namespace LessRebuff
         /// <summary>A limit that follows the game's own value, whatever the game version sets it to.</summary>
         public const int Vanilla = -1;
 
-        /// <summary>The lowest limit the settings page offers.</summary>
-        public const int Lowest = 1;
+        /// <summary>The lowest limit the settings page offers: 0, which turns the penalty off.</summary>
+        public const int Lowest = 0;
 
         /// <summary>The highest limit the settings page offers, unless the game's own value is higher.</summary>
         public const int Highest = 10;
@@ -70,20 +70,23 @@ namespace LessRebuff
 
         /// <summary>
         /// Sets the mood limit for <see cref="RomanceThoughts.All"/>[i]: <see cref="Vanilla"/> (-1, not "no limit") or the
-        /// game's own value is stored as <see cref="Vanilla"/>, to follow the game; 1 and up is kept; and anything else
-        /// below 1 becomes 1, as it does when the settings are loaded.
+        /// game's own value is stored as <see cref="Vanilla"/>, to follow the game; 0 (off) and up is kept; and any other
+        /// negative value gives the default, 1, as it does when the settings are loaded.
         /// </summary>
         public void SetMoodLimit(int i, int limit)
         {
             RomanceThoughts.FindDefs();
-            moodLimits[i] = limit == RomanceThoughts.All[i].VanillaMoodLimit ? Vanilla : Sanitized(limit);
+            moodLimits[i] = limit == RomanceThoughts.All[i].VanillaMoodLimit ? Vanilla : Sanitized(limit, DefaultMoodLimit);
         }
 
-        /// <summary>Sets the per-person opinion limit for <see cref="RomanceThoughts.All"/>[i], as <see cref="SetMoodLimit"/> does.</summary>
+        /// <summary>
+        /// Sets the per-person opinion limit for <see cref="RomanceThoughts.All"/>[i], as <see cref="SetMoodLimit"/> does,
+        /// except that the default, for any other negative value, follows the game.
+        /// </summary>
         public void SetOpinionLimit(int i, int limit)
         {
             RomanceThoughts.FindDefs();
-            opinionLimits[i] = limit == RomanceThoughts.All[i].VanillaOpinionLimit ? Vanilla : Sanitized(limit);
+            opinionLimits[i] = limit == RomanceThoughts.All[i].VanillaOpinionLimit ? Vanilla : Sanitized(limit, DefaultOpinionLimit);
         }
 
         /// <summary>
@@ -104,11 +107,10 @@ namespace LessRebuff
         /// settings page, or <paramref name="limit"/> itself if there is no step that way.
         /// </summary>
         /// <remarks>
-        /// The page offers <see cref="Lowest"/> to <see cref="Highest"/>, or to the game's own limit if that is higher.
-        /// Another mod may have set the game's own limit below 1, and the page offers that value too, where the game
-        /// puts it: 0 makes the game drop the thought as soon as a colonist gains it, so it comes below 1; a negative
-        /// limit lifts the limit, so it comes above the highest. (For a mood thought, a repeat from the same person then
-        /// renews their penalty instead of adding one.)
+        /// The page offers <see cref="Lowest"/> (0, with which the game drops the thought as soon as a colonist gains it)
+        /// to <see cref="Highest"/>, or to the game's own limit if that is higher. Another mod may have set the game's own
+        /// limit to a negative value, which lifts the limit, and the page offers that value too, above the highest. (For a
+        /// mood thought, a repeat from the same person then renews their penalty instead of adding one.)
         /// </remarks>
         public static int StepLimit(int limit, int vanilla, int direction)
         {
@@ -119,19 +121,11 @@ namespace LessRebuff
                 {
                     return highest;
                 }
-                if (limit > Lowest)
-                {
-                    return limit - 1;
-                }
-                return limit == Lowest && vanilla == 0 ? 0 : limit;
+                return limit > Lowest ? limit - 1 : limit;
             }
             if (limit < 0)
             {
                 return limit;
-            }
-            if (limit < Lowest)
-            {
-                return Lowest;
             }
             if (limit < highest)
             {
@@ -174,15 +168,15 @@ namespace LessRebuff
                 Scribe_Values.Look(ref opinionLimits[i], "opinion_" + key, DefaultOpinionLimit);
                 if (Scribe.mode == LoadSaveMode.LoadingVars)
                 {
-                    // The page stores only Vanilla or 1 and up. Anything else comes from a hand-edited file: 0 would make
-                    // the game drop the thought as soon as a colonist gained it, and other negative values would mean no
-                    // limit, which the page offers only when it is the game's own (stored as Vanilla).
-                    moodLimits[i] = Sanitized(moodLimits[i]);
-                    opinionLimits[i] = Sanitized(opinionLimits[i]);
+                    // The page stores only Vanilla or 0 and up. Any other negative value comes from a hand-edited file and
+                    // would mean no limit, which the page offers only when it is the game's own (stored as Vanilla). It
+                    // gets the default, as a limit missing from the file does, not 0, which turns the penalty off.
+                    moodLimits[i] = Sanitized(moodLimits[i], DefaultMoodLimit);
+                    opinionLimits[i] = Sanitized(opinionLimits[i], DefaultOpinionLimit);
                 }
             }
         }
 
-        private static int Sanitized(int limit) => limit == Vanilla || limit >= Lowest ? limit : Lowest;
+        private static int Sanitized(int limit, int fallback) => limit == Vanilla || limit >= Lowest ? limit : fallback;
     }
 }

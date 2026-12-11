@@ -25,7 +25,7 @@ By default, each of these mood penalties applies once at most, instead of stacki
 - Someone divorced me.
 - Someone rejected my marriage proposal.
 
-Settings (Options > Mod options > Less Rebuff): for each of the six, how many of its mood penalty a colonist can have at once, and how many of its opinion penalty about the same person. Presets set them all: Vanilla, Less Rebuff (the default, as the original mod), and Less Rebuff + opinion, where opinion penalties don't stack either. Changes apply at once, in a game in progress too.
+Settings (Options > Mod options > Less Rebuff): for each of the six, how many of its mood penalty a colonist can have at once, and how many of its opinion penalty about the same person; 0 turns a penalty off. Presets set them all: Vanilla, Less Rebuff (the default, as the original mod), and Less Rebuff + opinion, where opinion penalties don't stack either. Changes apply at once, in a game in progress too.
 
 This continues Less Rebuff for RimWorld 1.7 with settings. It replaces Dingo's version (Dingo.LessRebuff), so don't run both. It's safe to add to or remove from a game in progress: it saves nothing in your save.
 

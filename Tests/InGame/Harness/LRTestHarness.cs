@@ -56,8 +56,8 @@ namespace LRTest
         private int longTips = -1, longTexts;
         private string longDetail = "not drawn";
         private string stateDetail = "not drawn";
-        private bool longNumberFits;
-        private string longNumberDetail = "not drawn";
+        private bool longNumberFits, offFits;
+        private string longNumberDetail = "not drawn", offDetail = "not drawn";
         private Pawn a, b, c, d;
 
         private static LessRebuffSettings Settings => LessRebuffMod.Settings;
@@ -111,9 +111,12 @@ namespace LRTest
                         }
                         return;
                     case 1:
-                        // The default settings, so the screenshot below shows the same page each run. With them, no mood
-                        // row's [-] can lower its limit of 1, while its [+] can raise it.
+                        // The default settings, but with the first event's mood limit at 0 ("off") and the third's at the
+                        // highest, so the screenshot below shows the same page each run, with a [-] and a [+] that can't
+                        // change their limit.
                         Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
+                        Settings.SetMoodLimit(Rebuffed, 0);
+                        Settings.SetMoodLimit(BrokeUp, LessRebuffSettings.Highest);
                         RomanceThoughts.Apply(Settings);
                         dialog = new Dialog_ModSettings(LoadedModManager.GetMod<LessRebuffMod>());
                         Find.WindowStack.Add(dialog);
@@ -133,7 +136,7 @@ namespace LRTest
                         }
                         else if (frames == 22 && longShotPath != null)
                         {
-                            shotKeys = LongTextKeys().Append(NoLimitKey).ToArray();
+                            shotKeys = LongTextKeys().Append(NoLimitKey).Append(OffKey).ToArray();
                             shotOriginals = MakeTextsLong(shotKeys);
                         }
                         else if (frames == 24 && longShotPath != null)
@@ -172,7 +175,7 @@ namespace LRTest
                         Check(drawnHeight > 0f && drawnHeight <= SettingsRect.height, "the settings page fits the settings window",
                             "used " + drawnHeight + " of " + SettingsRect.height);
                         Check(drawFitted, "every one-line text on the settings page fits its space: preset names, column headers, event names and limits");
-                        Check(belowOneShown && belowOneFitted, "with game limits below 1, the settings give \"" + SettingsWindow.LimitText(-1) + "\" and 0, and the page still fits every text",
+                        Check(belowOneShown && belowOneFitted, "with game limits below 1, the settings give \"" + SettingsWindow.LimitText(-1) + "\" and \"" + SettingsWindow.LimitText(0) + "\", and the page still fits every text",
                             "given " + belowOneShown + ", fitted " + belowOneFitted);
                         Check(nullStageDraw == "drawn", "with a null first stage, the settings page still draws, and builds that event's tooltip", nullStageDraw);
                         Check(tipsAwayBytes >= 0 && tipsAwayBytes < oneTipBytes,
@@ -184,6 +187,7 @@ namespace LRTest
                         Check(longTexts > 0 && longTips == longTexts, "each of the " + longTexts + " shortened texts has a tooltip that starts with its full text", longDetail);
                         Check(longRestored, "after that, the page's texts are the language's own again");
                         Check(longNumberFits, "with \"no limit\" far too long, the [-] and [+] buttons and the number between them stay within their column", longNumberDetail);
+                        Check(offFits, "a limit of 0 shows \"" + SettingsWindow.LimitText(0) + "\", which fits also when a translation makes it wider than \"" + SettingsWindow.LimitText(-1) + "\"", offDetail);
                         Check(stateKept, "drawn with another text alignment, color and font, and word wrap off, the page looks the same and puts all four back", stateDetail);
                         Check(tipsShown == RomanceThoughts.All.Count + 1, "the page still offers each event's tooltip, with its text, and the first preset's", tipsDetail);
                         RomanceThought first = RomanceThoughts.All[Rebuffed];
@@ -408,11 +412,25 @@ namespace LRTest
             Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
             string[] keys = LongTextKeys();
             longTexts = keys.Length;
-            string[] originals = null, noLimitOriginal = null;
+            string[] originals = null, noLimitOriginal = null, offOriginal = null;
             Vector2 mouse = Event.current.mousePosition;
             bool edges = DebugViewSettings.drawTooltipEdges;
             try
             {
+                // "Off" sets the width of every limit's number too, so a translation of it wider than "no limit" still fits.
+                Settings.SetMoodLimit(Rebuffed, 0);
+                offOriginal = MakeTextsLong(new[] { OffKey }, 2 * NoLimitKey.Translate().Length);
+                SettingsWindow.Draw(SettingsRect, Settings);
+                bool offDrawFitted = SettingsWindow.LastDrawFitted;
+                GameFont font = Text.Font;
+                Text.Font = GameFont.Small;
+                float offWidth = Text.CalcSize(SettingsWindow.LimitText(0)).x, noLimitWidth = Text.CalcSize(SettingsWindow.LimitText(-1)).x;
+                Text.Font = font;
+                offFits = offDrawFitted && Settings.MoodLimit(Rebuffed) == 0 && SettingsWindow.LimitText(0) == keyed[OffKey].value && offWidth > noLimitWidth;
+                offDetail = "fitted " + offDrawFitted + ", mood limit " + Settings.MoodLimit(Rebuffed) + ", shown as \"" + SettingsWindow.LimitText(0) + "\", "
+                    + offWidth + " wide, \"" + SettingsWindow.LimitText(-1) + "\" " + noLimitWidth;
+                RestoreTexts(new[] { OffKey }, offOriginal);
+
                 Settings.SetMoodLimit(Rebuffed, 3);
                 Event.current.mousePosition = new Vector2(-10000f, -10000f);
                 DebugViewSettings.drawTooltipEdges = false;
@@ -459,15 +477,20 @@ namespace LRTest
                 {
                     RestoreTexts(new[] { NoLimitKey }, noLimitOriginal);
                 }
+                if (offOriginal != null)
+                {
+                    RestoreTexts(new[] { OffKey }, offOriginal);
+                }
                 Array.Copy(savedMoods, moods, moods.Length);
                 DebugViewSettings.drawTooltipEdges = edges;
                 Event.current.mousePosition = mouse;
             }
             longRestored = originals != null && keys.Select((k, i) => k.Translate() == originals[i]).All(x => x)
-                && noLimitOriginal != null && NoLimitKey.Translate() == noLimitOriginal[0];
+                && noLimitOriginal != null && NoLimitKey.Translate() == noLimitOriginal[0] && offOriginal != null && OffKey.Translate() == offOriginal[0];
         }
 
         private const string NoLimitKey = "LessRebuff_NoLimit";
+        private const string OffKey = "LessRebuff_Off";
 
         // The keys of the page's one-line texts that the long-text checks and screenshot make too long.
         private static string[] LongTextKeys() => RomanceThoughts.All.Select(t => "LessRebuff_Event_" + t.key)
@@ -579,7 +602,7 @@ namespace LRTest
             string[] keys = new[]
             {
                 "Intro", "Current", "Custom", "ColumnEvent", "ColumnMood", "ColumnMood_Desc", "ColumnOpinion", "ColumnOpinion_Desc",
-                "Vanilla", "NoLimit", "NotInGame", "MoodTip", "OpinionTip", "Footnote",
+                "Vanilla", "NoLimit", "Off", "NotInGame", "MoodTip", "OpinionTip", "Footnote",
                 "Preset_Vanilla", "Preset_Vanilla_Desc", "Preset_LessRebuff", "Preset_LessRebuff_Desc", "Preset_LessRebuffOpinion", "Preset_LessRebuffOpinion_Desc"
             }.Concat(RomanceThoughts.All.SelectMany(t => new[] { "Event_" + t.key, "Event_" + t.key + "_Desc" })).Select(k => "LessRebuff_" + k).ToArray();
             string[] missing = keys.Where(k => !k.CanTranslate()).ToArray();
@@ -665,6 +688,33 @@ namespace LRTest
             ClearAll();
             Gain(RomanceThoughts.All[BrokeUp].MoodDef, b, c, d);
             Check(Memories(a, RomanceThoughts.All[BrokeUp].MoodDef).Count == 3, "with a custom limit of 3, three break-ups stack (the game allows 2)");
+
+            // A limit of 0 turns the penalty off: the game adds it, then drops it at once. One the colonist had before goes
+            // the next time they get the same penalty: for mood, from anyone (a repeat from the same person renews it
+            // first); for opinion, about the same person.
+            Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
+            RomanceThoughts.Apply(Settings);
+            ClearAll();
+            Gain(rebuffedMood, b);
+            Gain(rebuffedOpinion, b, c);
+            Settings.SetMoodLimit(Rebuffed, 0);
+            Settings.SetOpinionLimit(Rebuffed, 0);
+            RomanceThoughts.Apply(Settings);
+            Check(rebuffedMood.stackLimit == 0 && rebuffedOpinion.stackLimitForSameOtherPawn == 0, "limits of 0 are applied",
+                "mood " + rebuffedMood.stackLimit + ", opinion " + rebuffedOpinion.stackLimitForSameOtherPawn);
+            Gain(rebuffedMood, b);
+            Gain(rebuffedOpinion, b);
+            Check(Memories(a, rebuffedMood).Count == 0 && Memories(a, rebuffedOpinion, b).Count == 0 && Memories(a, rebuffedOpinion, c).Count == 1,
+                "with limits of 0, a rebuff takes away the mood penalty the colonist had, and their opinion penalty about that person, but not one about someone else",
+                "mood: " + Describe(Memories(a, rebuffedMood)) + "; opinion: " + Describe(Memories(a, rebuffedOpinion)));
+            ClearAll();
+            Gain(rebuffedMood, b, c);
+            Gain(rebuffedOpinion, b, c);
+            Check(Memories(a, rebuffedMood).Count == 0 && Memories(a, rebuffedOpinion).Count == 0 && MoodOffsetOf(a, rebuffedMood) == 0f,
+                "with limits of 0, rebuffs by two people leave no mood or opinion penalty",
+                "mood: " + Describe(Memories(a, rebuffedMood)) + "; opinion: " + Describe(Memories(a, rebuffedOpinion)));
+            Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
+            RomanceThoughts.Apply(Settings);
             ClearAll();
 
             LimitStepChecks();
@@ -859,32 +909,36 @@ namespace LRTest
             }
             Check(loadedOpinion == 1, "loaded back, those 1s stay 1 when the game's own limit changes", "got " + loadedOpinion);
 
-            // The setters store what loading the settings would: -1 (Vanilla) follows the game, anything else below 1 is 1.
+            // The setters store what loading the settings would: 0 is kept (off), -1 (Vanilla) follows the game, and any
+            // other negative value gives the default: mood 1, opinion as in the game.
             Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
             Settings.SetMoodLimit(Rebuffed, 0);
             int zero = Settings.MoodLimit(Rebuffed);
-            Settings.SetMoodLimit(Rebuffed, -5);
-            int minusFive = Settings.MoodLimit(Rebuffed);
             Settings.SetOpinionLimit(Rebuffed, 0);
             int opinionZero = Settings.OpinionLimit(Rebuffed);
+            Settings.SetMoodLimit(Rebuffed, -5);
+            int minusFive = Settings.MoodLimit(Rebuffed);
+            Settings.SetOpinionLimit(Rebuffed, -5);
+            int opinionMinusFive = Settings.OpinionLimit(Rebuffed);
             Settings.SetMoodLimit(Rebuffed, LessRebuffSettings.Vanilla);
             int followsGame = Settings.MoodLimit(Rebuffed);
-            Check(zero == 1 && minusFive == 1 && opinionZero == 1 && followsGame == VanillaMood[Rebuffed],
-                "setting a limit of 0 or -5 stores 1, and -1 follows the game, as loading the settings would",
-                "mood 0 -> " + zero + ", mood -5 -> " + minusFive + ", opinion 0 -> " + opinionZero + ", mood -1 -> " + followsGame);
+            Check(zero == 0 && opinionZero == 0 && minusFive == 1 && opinionMinusFive == VanillaOpinion[Rebuffed] && followsGame == VanillaMood[Rebuffed],
+                "setting a limit of 0 stores 0, -1 follows the game, and -5 gives the default (mood 1, opinion as in the game), as loading the settings would",
+                "mood 0 -> " + zero + ", opinion 0 -> " + opinionZero + ", mood -5 -> " + minusFive + ", opinion -5 -> " + opinionMinusFive + ", mood -1 -> " + followsGame);
+            Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
             Check(t.VanillaMoodLimit == VanillaMood[BrokeUp] && t.VanillaOpinionLimit == VanillaOpinion[BrokeUp], "after that, the recorded game limits are as the game loaded them");
         }
 
-        // The settings page's [-] and [+] buttons, also for a game limit below 1, which only another mod would set: 0
-        // (the game drops the thought at once) comes below 1, and a negative limit (no limit) above the highest.
+        // The settings page's [-] and [+] buttons: 0 (off) to 10, or to the game's own limit if that is higher, and also
+        // a negative game limit (no limit), which only another mod would set, above the highest.
         private void LimitStepChecks()
         {
             // { the game's own limit, the limit now, [-] gives, [+] gives }
             int[][] cases =
             {
-                new[] { 5, 1, 1, 2 }, new[] { 5, 5, 4, 6 }, new[] { 5, 10, 9, 10 },
+                new[] { 5, 0, 0, 1 }, new[] { 5, 1, 0, 2 }, new[] { 5, 5, 4, 6 }, new[] { 5, 10, 9, 10 },
                 new[] { 12, 10, 9, 11 }, new[] { 12, 12, 11, 12 },
-                new[] { -1, -1, 10, -1 }, new[] { -1, 10, 9, -1 }, new[] { -1, 1, 1, 2 },
+                new[] { -1, -1, 10, -1 }, new[] { -1, 10, 9, -1 }, new[] { -1, 1, 0, 2 }, new[] { -1, 0, 0, 1 },
                 new[] { 0, 0, 0, 1 }, new[] { 0, 1, 0, 2 }, new[] { 0, 10, 9, 10 }
             };
             string wrong = string.Join("; ", cases
@@ -895,15 +949,16 @@ namespace LRTest
             foreach (int vanilla in new[] { 5, 12, 0, -1 })
             {
                 HashSet<int> offered = Reachable(vanilla, vanilla);
-                HashSet<int> expected = new HashSet<int>(Enumerable.Range(1, Math.Max(LessRebuffSettings.Highest, vanilla))) { vanilla };
+                int highest = Math.Max(LessRebuffSettings.Highest, vanilla);
+                HashSet<int> expected = new HashSet<int>(Enumerable.Range(0, highest + 1)) { vanilla };
                 int[] stuck = offered.Where(v => !Reachable(v, vanilla).Contains(vanilla)).OrderBy(v => v).ToArray();
                 Check(offered.SetEquals(expected) && stuck.Length == 0,
-                    "with the game's own limit at " + vanilla + ", the buttons offer " + (vanilla < 1 ? "it and " : "") + "1 to " + Math.Max(LessRebuffSettings.Highest, vanilla) + ", and every one leads back to it",
+                    "with the game's own limit at " + vanilla + ", the buttons offer 0 to " + highest + (vanilla < 0 ? " and it" : "") + ", and every one leads back to it",
                     "offered " + string.Join(" ", offered.OrderBy(v => v)) + (stuck.Length > 0 ? "; no way back from " + string.Join(" ", stuck) : ""));
             }
 
-            Check(SettingsWindow.LimitText(-1) == "LessRebuff_NoLimit".Translate().ToString() && SettingsWindow.LimitText(0) == "0" && SettingsWindow.LimitText(3) == "3",
-                "the page shows a negative limit as \"" + SettingsWindow.LimitText(-1) + "\" and 0 as 0");
+            Check(SettingsWindow.LimitText(-1) == NoLimitKey.Translate().ToString() && SettingsWindow.LimitText(0) == OffKey.Translate().ToString() && SettingsWindow.LimitText(3) == "3",
+                "the page shows a negative limit as \"" + SettingsWindow.LimitText(-1) + "\" and 0 as \"" + SettingsWindow.LimitText(0) + "\"");
         }
 
         // Every limit the buttons can reach from start.
@@ -932,25 +987,30 @@ namespace LRTest
             Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
             Settings.SetMoodLimit(Rebuffed, 5);
             Settings.SetMoodLimit(BrokeUp, 3);
+            Settings.SetMoodLimit(Divorced, 0);
             Settings.SetOpinionLimit(Rebuffed, 2);
             mod.WriteSettings();
-            CheckLimits("settings applied when written", new[] { 5, 1, 3, 1, 1, 1 }, new[] { 2, 5, 1, 1, 1, 1 });
+            CheckLimits("settings applied when written", new[] { 5, 1, 3, 1, 0, 1 }, new[] { 2, 5, 1, 1, 1, 1 });
 
             string path = SettingsPath();
             string xml = File.Exists(path) ? File.ReadAllText(path) : "";
             Log.Message(P + "settings file " + path + ":\n" + xml);
             Check(xml.Contains("<mood_Rebuffed>-1</mood_Rebuffed>"), "a limit equal to the game's own is saved as vanilla (-1)");
-            Check(xml.Contains("<mood_BrokeUp>3</mood_BrokeUp>") && xml.Contains("<opinion_Rebuffed>2</opinion_Rebuffed>"), "changed limits are saved");
+            Check(xml.Contains("<mood_BrokeUp>3</mood_BrokeUp>") && xml.Contains("<mood_Divorced>0</mood_Divorced>") && xml.Contains("<opinion_Rebuffed>2</opinion_Rebuffed>"),
+                "changed limits are saved, 0 included");
             Check(!xml.Contains("mood_HadToRebuff") && !xml.Contains("opinion_BrokeUp"), "default limits aren't written");
 
             LessRebuffSettings loaded = LoadedModManager.ReadModSettings<LessRebuffSettings>(mod.Content.FolderName, mod.GetType().Name);
-            Check(loaded.MoodLimit(Rebuffed) == 5 && loaded.MoodLimit(HadToRebuff) == 1 && loaded.MoodLimit(BrokeUp) == 3
-                && loaded.OpinionLimit(Rebuffed) == 2 && loaded.OpinionLimit(HadToRebuff) == 5, "the saved settings load back");
+            Check(loaded.MoodLimit(Rebuffed) == 5 && loaded.MoodLimit(HadToRebuff) == 1 && loaded.MoodLimit(BrokeUp) == 3 && loaded.MoodLimit(Divorced) == 0
+                && loaded.OpinionLimit(Rebuffed) == 2 && loaded.OpinionLimit(HadToRebuff) == 5, "the saved settings load back, 0 included");
 
-            // A hand-edited limit below 1 loads as 1, not as a limit that would drop the thought at once.
-            File.WriteAllText(path, xml.Replace("</ModSettings>", "<opinion_HadToRebuff>-5</opinion_HadToRebuff><mood_Divorced>0</mood_Divorced></ModSettings>"));
+            // In a hand-edited file, a negative limit other than -1 would mean no limit, which the page offers only as the
+            // game's own: it loads as the default, as a missing one does, not as 0, which turns the penalty off.
+            File.WriteAllText(path, xml.Replace("<mood_Divorced>0</mood_Divorced>", "<mood_Divorced>-5</mood_Divorced>")
+                .Replace("</ModSettings>", "<opinion_HadToRebuff>-5</opinion_HadToRebuff></ModSettings>"));
             LessRebuffSettings edited = LoadedModManager.ReadModSettings<LessRebuffSettings>(mod.Content.FolderName, mod.GetType().Name);
-            Check(edited.OpinionLimit(HadToRebuff) == 1 && edited.MoodLimit(Divorced) == 1, "limits below 1 in the file load as 1",
+            Check(edited.OpinionLimit(HadToRebuff) == VanillaOpinion[HadToRebuff] && edited.MoodLimit(Divorced) == 1,
+                "a limit of -5 in the file loads as the default: mood 1, opinion as in the game",
                 "opinion " + edited.OpinionLimit(HadToRebuff) + ", mood " + edited.MoodLimit(Divorced));
             File.WriteAllText(path, xml);
         }
@@ -1024,11 +1084,13 @@ namespace LRTest
         private void ReloadChecks()
         {
             Check(File.Exists(SettingsPath()), "the settings file from the main scenario is there");
-            CheckLimits("saved settings applied at startup", new[] { 5, 1, 3, 1, 1, 1 }, new[] { 2, 5, 1, 1, 1, 1 });
+            CheckLimits("saved settings applied at startup", new[] { 5, 1, 3, 1, 0, 1 }, new[] { 2, 5, 1, 1, 1, 1 });
             Check(Settings.CurrentPreset() == null, "the saved settings match no preset");
             ClearAll();
             Gain(LiveMood(BrokeUp), b, c, d);
             Check(Memories(a, LiveMood(BrokeUp)).Count == 3, "three break-ups stack, as saved");
+            Gain(LiveMood(Divorced), b, c);
+            Check(Memories(a, LiveMood(Divorced)).Count == 0, "a divorce gives no mood penalty, as saved (0)", Describe(Memories(a, LiveMood(Divorced))));
             OpinionStacking("as saved", Rebuffed, 3, 2);
             ClearAll();
         }

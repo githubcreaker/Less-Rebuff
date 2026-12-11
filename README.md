@@ -20,6 +20,8 @@ Options > Mod options > Less Rebuff shows one row per event above, with two limi
 - **Mood: most at once**: how many of the event's mood penalty a colonist can have at once, from anyone.
 - **Opinion: most per person**: how many of the event's opinion penalty a colonist can have about the same person.
 
+Each limit goes from 0, which turns the penalty off, to 10, or to the game's own limit if that is higher. For the first two events, the opinion penalties also hold back repeated romance attempts: a colonist tries to romance someone only while each has an opinion of at least 5 of the other. With those opinion limits at 0, only the colonists' other opinions do. The "Someone failed to romance me" mood penalty comes only when the colonist's opinion of that person, counting this attempt's opinion penalty, is 0 or lower, so with that opinion penalty off, it comes less often.
+
 Each limit shows the game's own value beside it, and each event name's tooltip lists the event's mood and opinion effects as the game defines them. A name or header too long for its space, as a translation might have, is cut short with "...", and its tooltip starts with it in full. Three presets set every limit:
 
 | Preset | Mood | Opinion |
@@ -36,10 +38,10 @@ Changes apply at once, in a game in progress too. Lowering a limit doesn't take 
 
 The mod changes two fields of the game's thoughts each time the game has loaded them, and again whenever the settings change. The game loads them at startup, and again when you change language in the options, which replaces every thought without restarting; the mod finds the new ones then, through a def of its own (`1.7/Defs/LessRebuff.xml`) that the game calls on every load, so it needs no Harmony:
 
-- A mood thought's `stackLimit` caps how many of it a colonist can have at once. Past the limit, the oldest goes.
+- A mood thought's `stackLimit` caps how many of it a colonist can have at once.
 - An opinion thought's `stackLimitForSameOtherPawn` caps how many of it a colonist can have about one person, which is all that person's opinion counts. Its `stackLimit` (300) counts across everyone and is left alone: lowering it would make a colonist forget one person's penalty when another gave the same one.
 
-The game reads both each time a colonist gains the thought. The mod changes them once the game has loaded and every mod's startup code has run, along with what that code itself queues to run when loading ends. Before that, it records the values the thoughts have then, which the Vanilla preset and the "vanilla" values on the settings page use. So a change another mod makes as the game starts counts as the game's own limit, and your settings still apply after it. A limit you set to the game's own value is saved as "vanilla", so it follows the game if a later version or another mod changes it. The presets save what they say: Vanilla follows the game, as do Less Rebuff's opinion limits, and every 1 stays 1, even where the game's own limit is also 1.
+Past either limit, the oldest goes, so at 0 the thought goes as soon as the colonist gains it. The game reads both each time a colonist gains the thought. The mod changes them once the game has loaded and every mod's startup code has run, along with what that code itself queues to run when loading ends. Before that, it records the values the thoughts have then, which the Vanilla preset and the "vanilla" values on the settings page use. So a change another mod makes as the game starts counts as the game's own limit, and your settings still apply after it. A limit you set to the game's own value is saved as "vanilla", so it follows the game if a later version or another mod changes it. The presets save what they say: Vanilla follows the game, as do Less Rebuff's opinion limits, and every 1 stays 1, even where the game's own limit is also 1.
 
 ## Building
 

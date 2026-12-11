@@ -33,8 +33,13 @@ namespace LessRebuff
         /// </summary>
         private static readonly Dictionary<(string, float, GameFont), string> shortened = new Dictionary<(string, float, GameFont), string>();
 
-        /// <summary>A limit as the page shows it: the number, or "no limit" for a negative limit.</summary>
-        public static string LimitText(int limit) => limit < 0 ? "LessRebuff_NoLimit".Translate().ToString() : limit.ToString(CultureInfo.InvariantCulture);
+        /// <summary>A limit as the page shows it: the number, "off" for 0, or "no limit" for a negative limit.</summary>
+        public static string LimitText(int limit) => limit switch
+        {
+            < 0 => "LessRebuff_NoLimit".Translate().ToString(),
+            0 => "LessRebuff_Off".Translate().ToString(),
+            _ => limit.ToString(CultureInfo.InvariantCulture)
+        };
 
         /// <summary>
         /// Draws the page in <paramref name="inRect"/>, then puts back the caller's text alignment, color, font and word wrap.
@@ -165,11 +170,12 @@ namespace LessRebuff
         internal static float LimitColumnWidth(float width) => (width - width * EventColumnShare) / 2f;
 
         /// <summary>
-        /// The width of the limit's number between [-] and [+]: room for the widest limit text, which is "no limit" in English,
-        /// but never so much that the [+] button leaves the column. A longer text is cut short there, like any other.
+        /// The width of the limit's number between [-] and [+]: room for the widest limit text, "no limit" or "off", but
+        /// never so much that the [+] button leaves the column. A longer text is cut short there, like any other.
         /// </summary>
         internal static float NumberColumnWidth(float limitColumnWidth) =>
-            Math.Min(Math.Max(NumberWidth, Text.CalcSize(LimitText(-1)).x + 8f), Math.Max(0f, limitColumnWidth - 2f * ButtonSize));
+            Math.Min(Math.Max(NumberWidth, Math.Max(Text.CalcSize(LimitText(-1)).x, Text.CalcSize(LimitText(0)).x) + 8f),
+                Math.Max(0f, limitColumnWidth - 2f * ButtonSize));
 
         private static void Columns(Rect row, out Rect eventColumn, out Rect moodColumn, out Rect opinionColumn)
         {
@@ -205,7 +211,7 @@ namespace LessRebuff
             Rect plus = new Rect(number.xMax, buttonY, ButtonSize, ButtonSize);
             Rect vanillaLabel = new Rect(plus.xMax + 8f, cell.y, Math.Max(0f, cell.xMax - plus.xMax - 8f), cell.height);
 
-            // The game's own limit may be below 1, set by another mod; StepLimit says where the page offers it.
+            // The game's own limit may be negative (no limit), set by another mod; StepLimit says where the page offers it.
             int down = LessRebuffSettings.StepLimit(limit, vanilla, -1);
             int up = LessRebuffSettings.StepLimit(limit, vanilla, 1);
             if (StepButton(minus, "-", down != limit))

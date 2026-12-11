@@ -18,12 +18,14 @@
 
   <LessRebuff_ColumnEvent>Event</LessRebuff_ColumnEvent>
   <LessRebuff_ColumnMood>Mood: most at once</LessRebuff_ColumnMood>
-  <LessRebuff_ColumnMood_Desc>How many of the event's mood penalty a colonist can have at once, from anyone. With more than one, each extra one counts at full strength if it's about someone else, or less if it's about the same person.</LessRebuff_ColumnMood_Desc>
+  <LessRebuff_ColumnMood_Desc>How many of the event's mood penalty a colonist can have at once, from anyone; 0 turns it off. With more than one, each extra one counts at full strength if it's about someone else, or less if it's about the same person.</LessRebuff_ColumnMood_Desc>
   <LessRebuff_ColumnOpinion>Opinion: most per person</LessRebuff_ColumnOpinion>
-  <LessRebuff_ColumnOpinion_Desc>How many of the event's opinion penalty a colonist can have about the same person. Each extra one counts for less than the one before.</LessRebuff_ColumnOpinion_Desc>
+  <LessRebuff_ColumnOpinion_Desc>How many of the event's opinion penalty a colonist can have about the same person; 0 turns it off. Each extra one counts for less than the one before. A colonist tries to romance someone only while each has an opinion of at least 5 of the other, so for the first two events, the opinion penalties are what usually stops repeated attempts on the same person. At 0, they don't.</LessRebuff_ColumnOpinion_Desc>
 
-  <!-- {0}: the game's own limit, or LessRebuff_NoLimit. -->
+  <!-- {0}: the game's own limit, LessRebuff_Off or LessRebuff_NoLimit. -->
   <LessRebuff_Vanilla>(vanilla {0})</LessRebuff_Vanilla>
+  <!-- Shown in place of 0, the limit that turns the penalty off. Keep it short: it shares a narrow column. -->
+  <LessRebuff_Off>off</LessRebuff_Off>
   <!-- Shown in place of a number when another mod has removed the game's limit. Keep it short: it shares a narrow column. -->
   <LessRebuff_NoLimit>no limit</LessRebuff_NoLimit>
   <!-- Shown instead of a limit when the game has no such thought, as when another mod removed it. -->
@@ -32,7 +34,7 @@
   <LessRebuff_Event_Rebuffed>Failed to romance someone</LessRebuff_Event_Rebuffed>
   <LessRebuff_Event_Rebuffed_Desc>The colonist tried to romance someone and was turned down.</LessRebuff_Event_Rebuffed_Desc>
   <LessRebuff_Event_HadToRebuff>Someone failed to romance me</LessRebuff_Event_HadToRebuff>
-  <LessRebuff_Event_HadToRebuff_Desc>Someone tried to romance the colonist and was turned down. The colonist gets the mood penalty only when their opinion of that person, counting this attempt's opinion penalty, is 0 or lower.</LessRebuff_Event_HadToRebuff_Desc>
+  <LessRebuff_Event_HadToRebuff_Desc>Someone tried to romance the colonist and was turned down. The colonist gets the mood penalty only when their opinion of that person, counting this attempt's opinion penalty, is 0 or lower, so with that penalty off, less often.</LessRebuff_Event_HadToRebuff_Desc>
   <LessRebuff_Event_BrokeUp>Someone broke up with me</LessRebuff_Event_BrokeUp>
   <LessRebuff_Event_BrokeUp_Desc>The colonist's lover or fiancé broke up with them.</LessRebuff_Event_BrokeUp_Desc>
   <LessRebuff_Event_CheatedOn>Someone cheated on me</LessRebuff_Event_CheatedOn>
