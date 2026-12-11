@@ -10,7 +10,7 @@ using Verse;
 namespace LessRebuff
 {
     /// <summary>
-    /// The settings page (Options > Mod settings > Less Rebuff): preset buttons, then a table with one row per romance
+    /// The settings page (Options > Mod options > Less Rebuff): preset buttons, then a table with one row per romance
     /// event and its mood and opinion limits. A change applies to the game at once.
     /// </summary>
     public static class SettingsWindow
@@ -78,8 +78,9 @@ namespace LessRebuff
             listing.Label("LessRebuff_Intro".Translate());
             listing.Gap(6f);
 
-            // The game draws the page several times a frame, so tooltips are built only for the cell under the mouse, as
-            // TooltipHandler.TipRegionByKey does: building all of them each time was most of the page's work.
+            // The game draws the page several times a frame, so a tooltip is built only when the game would take it: for
+            // the cell under the mouse, while the page is painted (see ShowsTip). Building all of them each time was most
+            // of the page's work.
             Rect presetRow = listing.GetRect(32f);
             IReadOnlyList<LessRebuffSettings.Preset> presets = LessRebuffSettings.AllPresets;
             const float gap = 10f;
@@ -304,7 +305,7 @@ namespace LessRebuff
 
         /// <summary>
         /// A limit column's header, with a tooltip of its description, which starts with the full header if that was cut
-        /// short. It keeps 8 pixels from the next column, as the event names do, so a header cut short doesn't run into it.
+        /// short. It keeps 8 pixels from the next column, so a header cut short doesn't run into it.
         /// </summary>
         private static void HeaderWithTip(Rect rect, string key)
         {
@@ -317,10 +318,12 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// Whether TooltipHandler.TipRegion would take a tooltip for the rect now, as TipRegionByKey checks: the page
-        /// builds a tooltip's text only then.
+        /// Whether TooltipHandler.TipRegion would take a tooltip for the rect now: while the page is painted, not on a
+        /// layout or input event, and with the mouse over the rect or the debug view that shows every tooltip's edges on.
+        /// The page builds a tooltip's text only then.
         /// </summary>
-        private static bool ShowsTip(Rect rect) => Mouse.IsOver(rect) || DebugViewSettings.drawTooltipEdges;
+        private static bool ShowsTip(Rect rect) =>
+            Event.current.type == EventType.Repaint && (Mouse.IsOver(rect) || DebugViewSettings.drawTooltipEdges);
 
         /// <summary>A tooltip: the description, after the full text of its label and a blank line if that was cut short.</summary>
         private static string WithFullText(string label, bool fits, string description) => fits ? description : label + "\n\n" + description;

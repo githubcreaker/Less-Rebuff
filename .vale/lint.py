@@ -6,7 +6,7 @@ Usage, from the repository root (Python 3, no packages):
 
 From a subfolder, give the script's path instead (python3 ../../.vale/lint.py); file names are relative to the
 current folder. With no files it checks every Markdown, XML and C# file in the repository, committed or not, except
-those git ignores and the test fixtures in .vale/tests. It prints one alert per line,
+those git ignores. It prints one alert per line,
 file:line:column: level: rule: message, with paths relative to the current folder, and exits 1 when any alert is
 an error (spelling or a term's case), 2 when a file is missing or Vale fails.
 
@@ -219,8 +219,7 @@ def run_vale(paths):
 def repository_files(root=ROOT):
     """Every Markdown, XML and C# file in the repository at root, relative to it: tracked ones and new ones not yet
     added, so that a new file is checked before it is committed. Leaves out what git ignores (build output such as
-    obj/), tracked files deleted from the working tree, and the test fixtures in .vale/tests (they hold mistakes on
-    purpose)."""
+    obj/) and tracked files deleted from the working tree."""
     listed = subprocess.run(
         [
             "git",
@@ -233,7 +232,6 @@ def repository_files(root=ROOT):
             "*.md",
             "*.xml",
             "*.cs",
-            ":(exclude).vale/tests/",
         ],
         capture_output=True,
         text=True,

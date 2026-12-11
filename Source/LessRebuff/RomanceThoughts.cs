@@ -17,7 +17,8 @@ namespace LessRebuff
         public readonly string moodDefName;
         public readonly string opinionDefName;
 
-        // The next four are set by RomanceThoughts.FindDefs on each load; other code can only read them.
+        // The next four are set by RomanceThoughts.FindDefs on each load. Other mods can only read them; the in-game tests
+        // set them through InternalsVisibleTo.
 
         /// <summary>The mood thought, found once the game has loaded its defs; null if the game has none.</summary>
         public ThoughtDef MoodDef { get; internal set; }
@@ -26,14 +27,15 @@ namespace LessRebuff
         public ThoughtDef OpinionDef { get; internal set; }
 
         /// <summary>
-        /// The mood thought's <see cref="ThoughtDef.stackLimit"/> as the game loaded it, with any change other mods made
-        /// as the game started, before this mod changed it.
+        /// The mood thought's <see cref="ThoughtDef.stackLimit"/> before this mod changed it, as the last load left it:
+        /// the game's value with other mods' patches, and, at startup, any change their startup code made, which doesn't
+        /// run again on a later load.
         /// </summary>
         public int VanillaMoodLimit { get; internal set; }
 
         /// <summary>
-        /// The opinion thought's <see cref="ThoughtDef.stackLimitForSameOtherPawn"/> as the game loaded it, with any change
-        /// other mods made as the game started, before this mod changed it.
+        /// The opinion thought's <see cref="ThoughtDef.stackLimitForSameOtherPawn"/> before this mod changed it, as the
+        /// last load left it, like <see cref="VanillaMoodLimit"/>.
         /// </summary>
         public int VanillaOpinionLimit { get; internal set; }
 
@@ -58,8 +60,11 @@ namespace LessRebuff
     /// </remarks>
     public static class RomanceThoughts
     {
-        /// <summary>The events, in the order of the settings page; a limit's index in the settings is its index here.</summary>
-        public static readonly IReadOnlyList<RomanceThought> All = new[]
+        /// <summary>
+        /// The events, in the order of the settings page; a limit's index in the settings is its index here. A read-only
+        /// wrapper, so a cast doesn't give back an array whose items could be replaced.
+        /// </summary>
+        public static readonly IReadOnlyList<RomanceThought> All = Array.AsReadOnly(new[]
         {
             new RomanceThought("Rebuffed", "RebuffedMyRomanceAttemptMood", "RebuffedMyRomanceAttempt"),
             new RomanceThought("HadToRebuff", "FailedRomanceAttemptOnMeLowOpinionMood", "FailedRomanceAttemptOnMe"),
@@ -67,7 +72,7 @@ namespace LessRebuff
             new RomanceThought("CheatedOn", "CheatedOnMeMood", "CheatedOnMe"),
             new RomanceThought("Divorced", "DivorcedMeMood", "DivorcedMe"),
             new RomanceThought("ProposalRejected", "RejectedMyProposalMood", "RejectedMyProposal")
-        };
+        });
 
         private static bool defsFound;
 
@@ -111,8 +116,9 @@ namespace LessRebuff
 
         /// <summary>
         /// Called by <see cref="LessRebuffDef"/> each time the game resolves its defs, while it loads them: at startup,
-        /// and on a change of language or a hot reload, which replace every thought. Has <see cref="OnDefsLoaded"/> run
-        /// once the load, and what other mods do right after it, are done.
+        /// and on a change of language or a hot reload, which give every thought its limits from the XML again (see
+        /// <see cref="LessRebuffDef"/>). Has <see cref="OnDefsLoaded"/> run once the load, and what other mods do right
+        /// after it, are done.
         /// </summary>
         internal static void QueueOnDefsLoaded()
         {

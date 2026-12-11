@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
 
-  <!-- Mod settings page: Options > Mod settings > Less Rebuff. Each _Desc text is a tooltip. -->
+  <!-- Mod settings page: Options > Mod options > Less Rebuff. Each _Desc text is a tooltip. -->
 
   <LessRebuff_Intro>Sets how many of each romance penalty a colonist can have at once. The default is Less Rebuff's original behavior: mood penalties don't stack, and opinion penalties stack as in the game.</LessRebuff_Intro>
 
@@ -32,7 +32,7 @@
   <LessRebuff_Event_Rebuffed>Failed to romance someone</LessRebuff_Event_Rebuffed>
   <LessRebuff_Event_Rebuffed_Desc>The colonist tried to romance someone and was turned down.</LessRebuff_Event_Rebuffed_Desc>
   <LessRebuff_Event_HadToRebuff>Someone failed to romance me</LessRebuff_Event_HadToRebuff>
-  <LessRebuff_Event_HadToRebuff_Desc>Someone tried to romance the colonist and was turned down. The colonist gets the mood penalty only when their opinion of that person is 0 or lower.</LessRebuff_Event_HadToRebuff_Desc>
+  <LessRebuff_Event_HadToRebuff_Desc>Someone tried to romance the colonist and was turned down. The colonist gets the mood penalty only when their opinion of that person, counting this attempt's opinion penalty, is 0 or lower.</LessRebuff_Event_HadToRebuff_Desc>
   <LessRebuff_Event_BrokeUp>Someone broke up with me</LessRebuff_Event_BrokeUp>
   <LessRebuff_Event_BrokeUp_Desc>The colonist's lover or fiancé broke up with them.</LessRebuff_Event_BrokeUp_Desc>
   <LessRebuff_Event_CheatedOn>Someone cheated on me</LessRebuff_Event_CheatedOn>
@@ -46,6 +46,6 @@
   <LessRebuff_MoodTip>Mood: "{0}", {1} for {2} days.</LessRebuff_MoodTip>
   <LessRebuff_OpinionTip>Opinion of them: "{0}", {1} for {2} days.</LessRebuff_OpinionTip>
 
-  <LessRebuff_Footnote>Changes apply at once, in a game in progress too. Lowering a limit doesn't take away penalties colonists already have: the extra ones go the next time the colonist gets the same penalty, or when they wear off.</LessRebuff_Footnote>
+  <LessRebuff_Footnote>Changes apply at once, in a game in progress too. Lowering a limit doesn't take away penalties colonists already have: the extra ones go the next time the colonist gets the same penalty (for opinion, about the same person), or when they wear off.</LessRebuff_Footnote>
 
 </LanguageData>

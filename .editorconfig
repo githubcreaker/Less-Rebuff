@@ -1,13 +1,13 @@
 root = true
 
 # Rider's C# inspections, set as in rimworld-same-room-lovin. Turned off here are the naming rules, which don't fit
-# RimWorld's lowerCamelCase public fields or the test harness's LR type prefix; the rule against public static fields,
-# which RimWorld's [DefOf] classes need; arguments that repeat a default, as RimWorld's saving code states each saved
-# value's default; and suggestions that only change the code's style: var instead of explicit types, new() and default
-# without the type, collection expressions, file-scoped namespaces, newer pattern and switch syntax, reworded if
-# statements and null checks, parentheses, this., modifiers, marking members static, and turning loops into foreach or
-# LINQ. An index loop keeps working when a callback adds to the list it walks, and LINQ allocates. Rider's allocation
-# hints and its suggestions to make fields const or readonly stay on.
+# RimWorld's lowerCamelCase public fields or the LR prefix of the test harness's public types; the rule against public
+# static fields, which RimWorld's [DefOf] classes need; arguments that repeat a default, as RimWorld's saving code
+# states each saved value's default; and suggestions that only change the code's style: var instead of explicit types,
+# new() and default without the type, collection expressions, file-scoped namespaces, newer pattern and switch syntax,
+# reworded if statements and null checks, parentheses, this., modifiers, marking members static, and turning loops into
+# foreach or LINQ. An index loop keeps working when a callback adds to the list it walks, and LINQ allocates. Rider's
+# allocation hints and its suggestions to make fields const or readonly stay on.
 [*.cs]
 resharper_inconsistent_naming_highlighting = none
 dotnet_diagnostic.CA2211.severity = none

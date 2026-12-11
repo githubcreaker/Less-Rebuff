@@ -30,8 +30,10 @@ namespace LessRebuff
             LessRebuffOpinion
         }
 
-        /// <summary>Every preset, in the order the settings page shows them.</summary>
-        public static readonly IReadOnlyList<Preset> AllPresets = new[] { Preset.Vanilla, Preset.LessRebuff, Preset.LessRebuffOpinion };
+        /// <summary>
+        /// Every preset, in the order the settings page shows them. A read-only wrapper, as <see cref="RomanceThoughts.All"/> is.
+        /// </summary>
+        public static readonly IReadOnlyList<Preset> AllPresets = Array.AsReadOnly(new[] { Preset.Vanilla, Preset.LessRebuff, Preset.LessRebuffOpinion });
 
         // The defaults are the LessRebuff preset, so a player updating from the original mod sees no change. Loading the
         // settings uses them for a limit the file doesn't have, and saving leaves out a limit equal to its default.
@@ -67,9 +69,9 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// Sets the mood limit for <see cref="RomanceThoughts.All"/>[i] and stores it as loading the settings would:
-        /// <see cref="Vanilla"/> (-1, not "no limit") or the game's own value follows the game, 1 and up is kept, and
-        /// anything else below 1 becomes 1.
+        /// Sets the mood limit for <see cref="RomanceThoughts.All"/>[i]: <see cref="Vanilla"/> (-1, not "no limit") or the
+        /// game's own value is stored as <see cref="Vanilla"/>, to follow the game; 1 and up is kept; and anything else
+        /// below 1 becomes 1, as it does when the settings are loaded.
         /// </summary>
         public void SetMoodLimit(int i, int limit)
         {
@@ -105,7 +107,8 @@ namespace LessRebuff
         /// The page offers <see cref="Lowest"/> to <see cref="Highest"/>, or to the game's own limit if that is higher.
         /// Another mod may have set the game's own limit below 1, and the page offers that value too, where the game
         /// puts it: 0 makes the game drop the thought as soon as a colonist gains it, so it comes below 1; a negative
-        /// limit means no limit, so it comes above the highest.
+        /// limit lifts the limit, so it comes above the highest. (For a mood thought, a repeat from the same person then
+        /// renews their penalty instead of adding one.)
         /// </remarks>
         public static int StepLimit(int limit, int vanilla, int direction)
         {

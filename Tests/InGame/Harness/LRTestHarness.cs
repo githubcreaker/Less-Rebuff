@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using LessRebuff;
 using RimWorld;
 using UnityEngine;
@@ -43,7 +44,8 @@ namespace LRTest
         private string drawException;
         private bool drawFitted, belowOneShown, belowOneFitted;
         private string nullStageDraw = "not drawn";
-        private long tipsAwayBytes = -1, sixTipsBytes = -1;
+        private long tipsAwayBytes = -1, oneTipBytes = -1;
+        private string tipsAwayDetail = "not drawn";
         private int tipsShown = -1;
         private string tipsDetail = "not drawn";
         private bool stateKept;
@@ -51,7 +53,7 @@ namespace LRTest
         private string[] shotKeys, shotOriginals;
         private float longHeight = -1f, longBaseHeight = -2f;
         private bool longShortened, longRestored;
-        private int longTips = -1, longTexts = -1;
+        private int longTips = -1, longTexts;
         private string longDetail = "not drawn";
         private string stateDetail = "not drawn";
         private bool longNumberFits;
@@ -83,7 +85,7 @@ namespace LRTest
                         }
                         GenCommandLine.TryGetCommandLineArg("lrtestrun", out string run);
                         Log.Message(P + "start scenario=" + scenario + " run=" + run + (headless ? " headless" : ""));
-                        // Errors from here on are the tests'. run.sh checks the whole log, startup included.
+                        // Errors from here on are the tests'. run.sh also counts those the game logged as it started.
                         errorsBefore = ErrorCount();
                         StartupChecks();
                         MakePawns();
@@ -170,16 +172,16 @@ namespace LRTest
                         Check(drawnHeight > 0f && drawnHeight <= SettingsRect.height, "the settings page fits the settings window",
                             "used " + drawnHeight + " of " + SettingsRect.height);
                         Check(drawFitted, "every one-line text on the settings page fits its space: preset names, column headers, event names and limits");
-                        Check(belowOneShown && belowOneFitted, "with game limits below 1, the page shows \"" + SettingsWindow.LimitText(-1) + "\" and 0, and they fit",
-                            "shown " + belowOneShown + ", fitted " + belowOneFitted);
-                        Check(nullStageDraw == "drawn", "with a null first stage, the settings page still draws", nullStageDraw);
-                        Check(tipsAwayBytes >= 0 && tipsAwayBytes < sixTipsBytes,
-                            "with the mouse off the page, drawing it builds no tooltips: it allocates less than the six event tooltips do",
-                            "drawing allocated " + tipsAwayBytes + " bytes, the six tooltips " + sixTipsBytes);
+                        Check(belowOneShown && belowOneFitted, "with game limits below 1, the settings give \"" + SettingsWindow.LimitText(-1) + "\" and 0, and the page still fits every text",
+                            "given " + belowOneShown + ", fitted " + belowOneFitted);
+                        Check(nullStageDraw == "drawn", "with a null first stage, the settings page still draws, and builds that event's tooltip", nullStageDraw);
+                        Check(tipsAwayBytes >= 0 && tipsAwayBytes < oneTipBytes,
+                            "with the mouse off the page, drawing it builds none of the event tooltips: with their descriptions made very long, it allocates less than building one does",
+                            tipsAwayDetail);
                         Check(longBaseHeight > 0f && longHeight == longBaseHeight && longShortened,
                             "with texts too long for their space, as a translation might have, the page keeps its height and shortens them",
                             "height " + longHeight + " (" + longBaseHeight + " as usual), shortened " + longShortened);
-                        Check(longTips == longTexts, "each of the " + longTexts + " shortened texts has a tooltip that starts with its full text", longDetail);
+                        Check(longTexts > 0 && longTips == longTexts, "each of the " + longTexts + " shortened texts has a tooltip that starts with its full text", longDetail);
                         Check(longRestored, "after that, the page's texts are the language's own again");
                         Check(longNumberFits, "with \"no limit\" far too long, the [-] and [+] buttons and the number between them stay within their column", longNumberDetail);
                         Check(stateKept, "drawn with another text alignment, color and font, and word wrap off, the page looks the same and puts all four back", stateDetail);
@@ -223,7 +225,8 @@ namespace LRTest
                 // Again, with game limits below 1 on the first row, as another mod might set them: none for mood, 0 for
                 // opinion. Nothing is clicked, so the page doesn't apply them to the game. Everything is put back after.
                 RomanceThought t = RomanceThoughts.All[Rebuffed];
-                int mood = Settings.MoodLimit(Rebuffed), opinion = Settings.OpinionLimit(Rebuffed);
+                int[] moods = SettingsLimits("moodLimits"), opinions = SettingsLimits("opinionLimits");
+                int[] savedMoods = (int[])moods.Clone(), savedOpinions = (int[])opinions.Clone();
                 int vanillaMood = t.VanillaMoodLimit, vanillaOpinion = t.VanillaOpinionLimit;
                 try
                 {
@@ -239,17 +242,25 @@ namespace LRTest
                 {
                     t.VanillaMoodLimit = vanillaMood;
                     t.VanillaOpinionLimit = vanillaOpinion;
-                    Settings.SetMoodLimit(Rebuffed, mood);
-                    Settings.SetOpinionLimit(Rebuffed, opinion);
+                    Array.Copy(savedMoods, moods, moods.Length);
+                    Array.Copy(savedOpinions, opinions, opinions.Length);
                 }
 
-                // And with a null first stage, which the game allows: the whole page must still draw.
+                // And with a null first stage, which the game allows: the whole page must still draw, and build that
+                // event's tooltip, the one thing on it that reads the stage. The page builds a tooltip only for the cell
+                // under the mouse, so this draw uses the game's debug view "draw tooltip edges", as TooltipChecks does,
+                // with which it builds them all. The stage and the debug view are put back after.
                 ThoughtStage moodStage = t.MoodDef.stages[0];
+                bool edges = DebugViewSettings.drawTooltipEdges;
                 try
                 {
                     t.MoodDef.stages[0] = null;
+                    int id = new TipSignal(SettingsWindow.EventTip(t)).uniqueId;
+                    IDictionary activeTips = ActiveTips();
+                    activeTips.Remove(id);
+                    DebugViewSettings.drawTooltipEdges = true;
                     SettingsWindow.Draw(SettingsRect, Settings);
-                    nullStageDraw = "drawn";
+                    nullStageDraw = activeTips.Contains(id) ? "drawn" : "drawn, but without that event's tooltip";
                 }
                 catch (Exception e)
                 {
@@ -258,6 +269,7 @@ namespace LRTest
                 finally
                 {
                     t.MoodDef.stages[0] = moodStage;
+                    DebugViewSettings.drawTooltipEdges = edges;
                 }
 
                 TooltipChecks();
@@ -271,37 +283,46 @@ namespace LRTest
             drawPending = false;
         }
 
-        // Tooltips are built only for the cell under the mouse. First with the mouse off the page: drawing it must allocate
-        // less than building the six event tooltips does. Then each event's tooltip, with its text, and the first preset's
-        // must still be offered. This engine takes the mouse position inside the page's GUI group from the real cursor, not
-        // from one set here, so that uses the game's debug view "draw tooltip edges", with which the game, and the page,
-        // offer every tooltip whatever the mouse does. Reads the game's private list of active tooltips, where each is kept
-        // under an id from its text. The mouse position and the debug view are put back after.
+        // Tooltips are built only for the cell under the mouse. First with the mouse off the page: drawing it must build
+        // none of the event tooltips. For this their descriptions are made very long, so that building even one allocates
+        // far more than the rest of the page does. This engine takes the mouse position inside a GUI group from the real
+        // cursor, not from one set here, so the page is drawn in a group far off the screen, where the cursor can't be.
+        // Then each event's tooltip, with its text, and the first preset's must still be offered: for that, the game's
+        // debug view "draw tooltip edges", with which the game, and the page, offer every tooltip whatever the mouse does.
+        // Reads the game's private list of active tooltips, where each is kept under an id from its text. The descriptions
+        // and the debug view are put back after.
         private void TooltipChecks()
         {
-            Vector2 mouse = Event.current.mousePosition;
             bool edges = DebugViewSettings.drawTooltipEdges;
             try
             {
-                Event.current.mousePosition = new Vector2(-10000f, -10000f);
                 DebugViewSettings.drawTooltipEdges = false;
-                SettingsWindow.Draw(SettingsRect, Settings);
-                long before = GC.GetAllocatedBytesForCurrentThread();
-                SettingsWindow.Draw(SettingsRect, Settings);
-                tipsAwayBytes = GC.GetAllocatedBytesForCurrentThread() - before;
-                string[] tips = new string[RomanceThoughts.All.Count];
-                before = GC.GetAllocatedBytesForCurrentThread();
-                for (int i = 0; i < tips.Length; i++)
+                string[] descKeys = RomanceThoughts.All.Select(t => "LessRebuff_Event_" + t.key + "_Desc").ToArray();
+                string[] descs = MakeTextsLong(descKeys, 20000);
+                try
                 {
-                    tips[i] = SettingsWindow.EventTip(RomanceThoughts.All[i]);
+                    // The first draw fills the page's store of texts cut short.
+                    DrawAway();
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    Vector2 mouse = DrawAway();
+                    tipsAwayBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                    before = GC.GetAllocatedBytesForCurrentThread();
+                    string tip = SettingsWindow.EventTip(RomanceThoughts.All[Rebuffed]);
+                    oneTipBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                    tipsAwayDetail = "drawing the page with the mouse at " + mouse + " in it allocated " + tipsAwayBytes
+                        + " bytes; building one event tooltip, of " + tip.Length + " characters, allocates " + oneTipBytes;
                 }
-                sixTipsBytes = GC.GetAllocatedBytesForCurrentThread() - before;
-                Log.Message(P + "drawing the page with the mouse off it allocated " + tipsAwayBytes + " bytes; building the six event tooltips allocates " + sixTipsBytes);
+                finally
+                {
+                    RestoreTexts(descKeys, descs);
+                }
+                Log.Message(P + tipsAwayDetail);
 
                 // The page gives every tooltip as a string: a TipSignal made from a TaggedString has another ID.
+                string[] tips = RomanceThoughts.All.Select(SettingsWindow.EventTip).ToArray();
                 int[] ids = tips.Select(tip => new TipSignal(tip).uniqueId)
                     .Append(new TipSignal("LessRebuff_Preset_Vanilla_Desc".Translate().Resolve()).uniqueId).ToArray();
-                IDictionary activeTips = (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+                IDictionary activeTips = ActiveTips();
                 foreach (int id in ids)
                 {
                     activeTips.Remove(id);
@@ -315,9 +336,34 @@ namespace LRTest
             finally
             {
                 DebugViewSettings.drawTooltipEdges = edges;
-                Event.current.mousePosition = mouse;
             }
         }
+
+        /// <summary>
+        /// Draws the page in a GUI group far off the screen, where the real mouse can't be over it. Returns the mouse
+        /// position in the group, as the page saw it.
+        /// </summary>
+        private static Vector2 DrawAway()
+        {
+            Widgets.BeginGroup(new Rect(-100000f, -100000f, SettingsRect.xMax, SettingsRect.yMax));
+            try
+            {
+                SettingsWindow.Draw(SettingsRect, Settings);
+                return Event.current.mousePosition;
+            }
+            finally
+            {
+                Widgets.EndGroup();
+            }
+        }
+
+        /// <summary>The game's private list of the tooltips it is showing or about to show, by id.</summary>
+        private static IDictionary ActiveTips() =>
+            (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+
+        /// <summary>The settings' private array of mood or opinion limits, as stored; changes to it change the settings.</summary>
+        private static int[] SettingsLimits(string field) =>
+            (int[])typeof(LessRebuffSettings).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Settings);
 
         // The page is drawn with the caller's text alignment, color and font set to others than the game's defaults, and word
         // wrap off: it must look the same, so take the same height, and put all four back as they were. The real ones are
@@ -357,7 +403,7 @@ namespace LRTest
         // settings and the debug view are put back after.
         private void LongTextChecks()
         {
-            int[] moods = (int[])typeof(LessRebuffSettings).GetField("moodLimits", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Settings);
+            int[] moods = SettingsLimits("moodLimits");
             int[] savedMoods = (int[])moods.Clone();
             Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
             string[] keys = LongTextKeys();
@@ -384,7 +430,7 @@ namespace LRTest
                     .Concat(LessRebuffSettings.AllPresets.Select(preset => Long("LessRebuff_Preset_" + preset) + "\n\n" + Desc("LessRebuff_Preset_" + preset + "_Desc")))
                     .ToArray();
                 int[] ids = tips.Select(tip => new TipSignal(tip).uniqueId).ToArray();
-                IDictionary activeTips = (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+                IDictionary activeTips = ActiveTips();
                 foreach (int id in ids)
                 {
                     activeTips.Remove(id);
@@ -428,21 +474,21 @@ namespace LRTest
             .Concat(new[] { "LessRebuff_ColumnEvent", "LessRebuff_ColumnMood", "LessRebuff_ColumnOpinion" })
             .Concat(LessRebuffSettings.AllPresets.Select(preset => "LessRebuff_Preset_" + preset)).ToArray();
 
-        // Repeats each text, in the active language, to at least 120 characters, far wider than its space on the page
-        // (the widest is 372 pixels). Counted in characters, as the screenshot step runs outside the GUI pass.
-        // Returns the language's own texts, for RestoreTexts.
-        private static string[] MakeTextsLong(string[] keys)
+        // Repeats each text, in the active language, to at least `length` characters: by default 120, far wider than its
+        // space on the page (the widest is 372 pixels). Counted in characters, as the screenshot step runs outside the GUI
+        // pass. Returns the language's own texts, for RestoreTexts.
+        private static string[] MakeTextsLong(string[] keys, int length = 120)
         {
             Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
             string[] originals = keys.Select(k => keyed[k].value).ToArray();
             for (int i = 0; i < keys.Length; i++)
             {
-                string text = originals[i];
-                while (text.Length < 120)
+                StringBuilder text = new StringBuilder(originals[i]);
+                while (text.Length < length)
                 {
-                    text += " " + originals[i];
+                    text.Append(' ').Append(originals[i]);
                 }
-                keyed[keys[i]].value = text;
+                keyed[keys[i]].value = text.ToString();
             }
             return originals;
         }
@@ -456,7 +502,8 @@ namespace LRTest
             }
         }
 
-        // Checks that hold in both scenarios: the mod is loaded and found the game's thoughts with their vanilla limits.
+        // Checks that hold in every scenario: the mod is loaded and found the game's thoughts with their vanilla limits. In
+        // main, LateChangeChecks too.
         private void StartupChecks()
         {
             ModContentPack mod = LoadedModManager.RunningModsListForReading.FirstOrDefault(m => m.PackageId == "githubcreaker.lessrebuff");
@@ -470,16 +517,20 @@ namespace LRTest
             Check(!Log.Messages.Any(m => m.text != null && m.text.Contains("[Less Rebuff]")), "the mod logged no warnings at startup, though the harness asked for the thoughts before the game loaded them");
 
             // Another mod can't change the mod's state by accident: no public type declares a public field that can be
-            // written, a public setter, or a public array, whose items could be replaced. Enums are left out, as their
-            // value field is public. The harness itself sets some of these through InternalsVisibleTo.
+            // written, a public setter, or a public array, whose items could be replaced. That includes an array behind a
+            // read-only type such as IReadOnlyList, which a cast gets back: for static fields and properties, their value
+            // is checked too. Enums are left out, as their value field is public. The harness itself sets some of these
+            // through InternalsVisibleTo.
             Assembly lessRebuff = mod.assemblies.loadedAssemblies.First(x => x.GetName().Name == "LessRebuff");
             const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             string[] writable = lessRebuff.GetExportedTypes().Where(type => !type.IsEnum).SelectMany(type =>
-                type.GetFields(declared).Where(f => (!f.IsInitOnly && !f.IsLiteral) || f.FieldType.IsArray).Select(f => type.Name + "." + f.Name)
-                    .Concat(type.GetProperties(declared).Where(p => (p.SetMethod != null && p.SetMethod.IsPublic) || p.PropertyType.IsArray)
+                type.GetFields(declared).Where(f => (!f.IsInitOnly && !f.IsLiteral) || f.FieldType.IsArray || (f.IsStatic && !f.IsLiteral && f.GetValue(null) is Array))
+                    .Select(f => type.Name + "." + f.Name)
+                    .Concat(type.GetProperties(declared).Where(p => (p.SetMethod != null && p.SetMethod.IsPublic) || p.PropertyType.IsArray
+                            || (p.GetMethod != null && p.GetMethod.IsPublic && p.GetMethod.IsStatic && p.GetIndexParameters().Length == 0 && p.GetValue(null) is Array))
                         .Select(p => type.Name + "." + p.Name)))
                 .ToArray();
-            Check(writable.Length == 0, "the mod's public types expose no state that other code can change: no writable public field, public setter or public array",
+            Check(writable.Length == 0, "the mod's public types expose no state that other code can change: no writable public field, public setter or public array, even behind a read-only type",
                 "writable: " + string.Join(", ", writable));
 
             // The game's own limits below are listed per thought, so a thought added to the mod needs its limits here.
@@ -785,7 +836,7 @@ namespace LRTest
             {
                 t.VanillaMoodLimit = vanillaMood;
             }
-            Check(moodAfter == 1, "Less Rebuff preset: a mood limit of 1 picked while the game's own was also 1 stays 1 when the game's changes", "got " + moodAfter);
+            Check(moodAfter == 1, "Less Rebuff preset: a mood limit of 1 picked while the game's own was also 1 stays 1 when the game's own changes", "got " + moodAfter);
 
             // The settings file keeps the preset's 1s, and they load back as 1s.
             LessRebuffMod mod = LoadedModManager.GetMod<LessRebuffMod>();
@@ -874,7 +925,7 @@ namespace LRTest
             return seen;
         }
 
-        // Saves a mix of settings, reads the file and loads it back. Leaves the file for the reload scenario.
+        // Saves a mix of settings, reads the file and loads it back. Leaves the file for the reload and language scenarios.
         private void PersistenceChecks()
         {
             LessRebuffMod mod = LoadedModManager.GetMod<LessRebuffMod>();
@@ -912,13 +963,20 @@ namespace LRTest
         /// <summary>
         /// From <see cref="LRLateChange"/>: as the game started, another mod changed the Rebuffed thoughts' limits after
         /// every mod's startup code had run. Less Rebuff must count the changes as the game's own limits, and its settings
-        /// must still win: by default, mood 1, and opinion as in the game. The game's own limits and the default settings
-        /// are put back afterward, for the checks that follow.
+        /// must still win: by default, mood 1, and opinion as in the game. Afterward, the settings and every thought's
+        /// limits are put back as the mod left them at startup, so that the checks that follow still test its work there,
+        /// except the other mod's change: the recorded limits of the Rebuffed thoughts, and their opinion limit, go back to
+        /// the game's own.
         /// </summary>
         private void LateChangeChecks()
         {
             RomanceThought t = RomanceThoughts.All[Rebuffed];
             ThoughtDef mood = LiveMood(Rebuffed), opinion = LiveOpinion(Rebuffed);
+            int count = RomanceThoughts.All.Count;
+            int[] moodsInEffect = Enumerable.Range(0, count).Select(i => LiveMood(i).stackLimit).ToArray();
+            int[] opinionsInEffect = Enumerable.Range(0, count).Select(i => LiveOpinion(i).stackLimitForSameOtherPawn).ToArray();
+            int[] moods = SettingsLimits("moodLimits"), opinions = SettingsLimits("opinionLimits");
+            int[] savedMoods = (int[])moods.Clone(), savedOpinions = (int[])opinions.Clone();
             try
             {
                 Check(t.VanillaMoodLimit == LRLateChange.Mood && mood.stackLimit == 1,
@@ -935,12 +993,16 @@ namespace LRTest
             }
             finally
             {
-                mood.stackLimit = VanillaMood[Rebuffed];
+                for (int i = 0; i < count; i++)
+                {
+                    LiveMood(i).stackLimit = moodsInEffect[i];
+                    LiveOpinion(i).stackLimitForSameOtherPawn = opinionsInEffect[i];
+                }
+                Array.Copy(savedMoods, moods, moods.Length);
+                Array.Copy(savedOpinions, opinions, opinions.Length);
                 opinion.stackLimitForSameOtherPawn = VanillaOpinion[Rebuffed];
                 t.VanillaMoodLimit = VanillaMood[Rebuffed];
                 t.VanillaOpinionLimit = VanillaOpinion[Rebuffed];
-                Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
-                RomanceThoughts.Apply(Settings);
             }
         }
 

@@ -9,6 +9,10 @@ RIMWORLD_DIR=${RIMWORLD_DIR:-"$HOME/Library/Application Support/Steam/steamapps/
 LOG_DIR=${LOG_DIR:-"$HOME/Library/Application Support/Ludeon Studios/RimWorld by Ludeon Studios/Logs"}
 WORK=${LR_TEST_DIR:-"${TMPDIR:-/tmp}/lessrebuff-ingame-tests"}
 TIMEOUT=${LR_TEST_TIMEOUT:-300}
+# Absolute: the build would read a relative path from each project's folder, and the game may not run in this one.
+case "$RIMWORLD_DIR" in /*) ;; *) RIMWORLD_DIR="$PWD/$RIMWORLD_DIR" ;; esac
+case "$LOG_DIR" in /*) ;; *) LOG_DIR="$PWD/$LOG_DIR" ;; esac
+case "$WORK" in /*) ;; *) WORK="$PWD/$WORK" ;; esac
 
 # The game's executable, and the DLLs the mod and the harness are built against, which must be that game's.
 MANAGED_DIR="$RIMWORLD_DIR/RimWorld.app/Contents/MacOS"
@@ -35,6 +39,12 @@ for arg in "$@"; do
     *) die "unknown option $arg (usage: Tests/InGame/run.sh [--headless])" ;;
   esac
 done
+
+# The game ignores an argument such as -savedatafolder=<folder> when the folder's path has a "=" in it, and would then
+# use the player's own save data, settings included.
+case "$WORK" in
+  *=*) die "the path of the tests' folder, $WORK, has a \"=\" in it, which the game can't take; set LR_TEST_DIR to another folder." ;;
+esac
 
 [ -x "$GAME" ] || die "RimWorld 1.7 was not found at $GAME; set RIMWORLD_DIR."
 [ -d "$MODS" ] || die "RimWorld's Mods folder was not found at $MODS."
@@ -171,8 +181,9 @@ for scenario in "${SCENARIOS[@]}"; do
     start_arg=()
   fi
   set +e
-  # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog.
-  "$TIMEOUT_BIN" -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
+  # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog. --foreground lets Ctrl-C
+  # reach the game, which timeout otherwise starts apart from the terminal: the script would wait until it ended.
+  "$TIMEOUT_BIN" --foreground -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
     -mod="githubcreaker.LessRebuff,lrtest.harness" -lrtest="$scenario" -lrtestrun="$run_id" -lrtestshots="$RESULTS" \
     >"$RESULTS/stdout-$scenario.txt" 2>&1
   game_status=$?

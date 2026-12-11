@@ -44,7 +44,8 @@
   <!--
     RimWorld's install folder, where Steam puts it by default; the game's DLLs and Mods folder are found from it.
     Another Steam library (D:\SteamLibrary, say): dotnet build -p:RimWorldInstallDir="/path/to/RimWorld"
-    Only the macOS default is tested. On Linux the first of Steam's two usual folders that exists is used.
+    Only the macOS default is tested. On Linux it is the first of Steam's two usual folders if that exists, else the
+    second.
   -->
   <PropertyGroup Condition="'$(RimWorldInstallDir)' == ''">
     <RimWorldInstallDir Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(HOME)/Library/Application Support/Steam/steamapps/common/RimWorld/</RimWorldInstallDir>
@@ -88,8 +89,8 @@
   <!--
     Optional: copy the mod into RimWorld's Mods folder, ready to test in the game or to upload to the Steam Workshop:
       dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true
-    It mirrors the "Less Rebuff" folder into Mods/LessRebuff-Configurable and deletes files there that aren't in the
-    repository, so an upload holds exactly the mod's files (no .DS_Store).
+    It mirrors the "Less Rebuff" folder into Mods/LessRebuff-Configurable and deletes files there that aren't in that
+    folder, so an upload holds exactly that folder's files, except .DS_Store: keep nothing else in it.
     The Mods folder is the one in RimWorld's install folder (see RimWorldInstallDir); or pass -p:RimWorldModsDir="/path/to/Mods".
     After the first upload, RimWorld writes About/PublishedFileId.txt into that copy; the next deploy copies it back here,
     to be committed, so that later uploads update the same Workshop item.
@@ -112,7 +113,7 @@
     </PropertyGroup>
     <!-- The deploy copies the mod folder, whose DLL only a Release build writes: any other would deploy an old one. -->
     <Error Condition="'$(Configuration)' != 'Release'" Text="Deploy a Release build, whose DLL is the one in the mod folder: dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true" />
-    <Error Condition="'$(_LrModsDir)' == '' Or !Exists('$(_LrModsDir)')" Text="RimWorld's Mods folder was not found at '$(_LrModsDir)'. Pass the game's install folder (-p:RimWorldInstallDir=&quot;/path/to/RimWorld&quot;) or the Mods folder: dotnet build -c Release -p:DeployToRimWorld=true -p:RimWorldModsDir=&quot;/path/to/RimWorld/Mods&quot;" />
+    <Error Condition="'$(_LrModsDir)' == '' Or !Exists('$(_LrModsDir)')" Text="RimWorld's Mods folder was not found at '$(_LrModsDir)'. Pass the game's install folder (-p:RimWorldInstallDir=&quot;/path/to/RimWorld&quot;) or the Mods folder: dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true -p:RimWorldModsDir=&quot;/path/to/RimWorld/Mods&quot;" />
 
     <!-- The Workshop ID that RimWorld wrote after the first upload. -->
     <Copy Condition="'$(_LrCopyIdBack)' == 'true'" SourceFiles="$(_LrIdThere)" DestinationFolder="$(_LrModRoot)About" />

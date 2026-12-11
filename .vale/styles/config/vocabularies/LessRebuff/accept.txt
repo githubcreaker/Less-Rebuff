@@ -1,11 +1,11 @@
 [A-Za-z]'s
 [Dd]efs?
 [Pp]reset's
-decompiled
+[Dd]ecompiled
 DLCs?
 DLLs
 GitHub
-nerfs?
+[Nn]erfs?
 RimWorld
 rumdl('s)?
 URLs
