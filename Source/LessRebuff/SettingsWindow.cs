@@ -28,6 +28,15 @@ namespace LessRebuff
         public static bool LastDrawFitted { get; private set; }
 
         /// <summary>
+        /// Where the last <see cref="Draw"/> put the page's buttons, from the top left corner of its rect, for the in-game
+        /// tests, which click them: the presets', in the order of <see cref="LessRebuffSettings.AllPresets"/>, then each
+        /// event's [-] and [+] for mood, then for opinion (empty where the game has no such thought).
+        /// </summary>
+        internal static IReadOnlyList<Rect> LastButtons => lastButtons;
+
+        private static readonly List<Rect> lastButtons = new List<Rect>();
+
+        /// <summary>
         /// Texts already cut short, by text, width and font: the game's Truncate measures the text again for each
         /// character it removes, and the page is drawn several times a frame.
         /// </summary>
@@ -76,6 +85,7 @@ namespace LessRebuff
         {
             RomanceThoughts.FindDefs();
             LastDrawFitted = true;
+            lastButtons.Clear();
             bool changed = false;
             Listing_Standard listing = new Listing_Standard();
             listing.Begin(inRect);
@@ -95,6 +105,7 @@ namespace LessRebuff
                 Rect button = new Rect(presetRow.x + p * (buttonWidth + gap), presetRow.y, buttonWidth, presetRow.height);
                 string key = PresetKey(presets[p]);
                 string name = key.Translate();
+                lastButtons.Add(button);
                 if (Widgets.ButtonText(button, Fitted(name, button.width - 12f, out bool fits)))
                 {
                     settings.ApplyPreset(presets[p]);
@@ -193,6 +204,8 @@ namespace LessRebuff
             newLimit = limit;
             if (!available)
             {
+                lastButtons.Add(default);
+                lastButtons.Add(default);
                 GUI.color = Color.gray;
                 Text.Anchor = TextAnchor.MiddleLeft;
                 string notInGame = "LessRebuff_NotInGame".Translate();
@@ -210,6 +223,8 @@ namespace LessRebuff
             Rect number = new Rect(minus.xMax, cell.y, numberWidth, cell.height);
             Rect plus = new Rect(number.xMax, buttonY, ButtonSize, ButtonSize);
             Rect vanillaLabel = new Rect(plus.xMax + 8f, cell.y, Math.Max(0f, cell.xMax - plus.xMax - 8f), cell.height);
+            lastButtons.Add(minus);
+            lastButtons.Add(plus);
 
             // The game's own limit may be negative (no limit), set by another mod; StepLimit says where the page offers it.
             int down = LessRebuffSettings.StepLimit(limit, vanilla, -1);

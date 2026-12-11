@@ -145,7 +145,10 @@ rm -rf "$WORK/savedata"
 
 # Before each launch: a 1280 x 800 window rather than the game's default of full screen, muted, and still running when
 # it isn't the front window (without it, a game that loses focus stops loading). No log window on the tests' warnings.
-# Dev mode, because otherwise the game logs an error that the window is too small at a Retina display's UI scale.
+# A UI scale of 1 that ignores the display's own scaling, so the UI is 1280 x 800 on any display and the settings window
+# (900 x 700) fits it whole; by default a Retina display scaled the UI by 1.5, which cut the window off on every side.
+# No learning helper, which covered part of it. Dev mode, with which the game never resets the UI scale, with an error,
+# for a window it finds too small.
 write_prefs() {
   mkdir -p "$WORK/savedata/Config"
   cat >"$WORK/savedata/Config/Prefs.xml" <<'EOF'
@@ -154,6 +157,9 @@ write_prefs() {
   <volumeMaster>0</volumeMaster>
   <screenWidth>1280</screenWidth>
   <screenHeight>800</screenHeight>
+  <uiScale>1</uiScale>
+  <ignoreSystemScaling>True</ignoreSystemScaling>
+  <adaptiveTrainingEnabled>False</adaptiveTrainingEnabled>
   <fullscreen>False</fullscreen>
   <runInBackground>True</runInBackground>
   <pauseOnLoad>False</pauseOnLoad>

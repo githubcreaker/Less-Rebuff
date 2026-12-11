@@ -71,7 +71,7 @@ The copy mirrors the `Less Rebuff` folder: a file in the copy that isn't in that
 
 ## Tests
 
-`Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7, unattended, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, the settings page and saving and loading the settings. See [Tests/InGame/README.md](Tests/InGame/README.md).
+`Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7, unattended, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, the settings page, clicked as a player would, saving and loading the settings, and changes of language. See [Tests/InGame/README.md](Tests/InGame/README.md).
 
 ## Checking the docs
 

@@ -5,10 +5,13 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using LessRebuff;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using EngineInput = UnityEngine.InputSystem.InputSystem;
+using EngineMouse = UnityEngine.InputSystem.Mouse;
 
 namespace LRTest
 {
@@ -30,7 +33,8 @@ namespace LRTest
         // The thoughts the tests pick out, by their index in RomanceThoughts.All; StartupChecks checks they still match.
         internal const int Rebuffed = 0, HadToRebuff = 1, BrokeUp = 2, Divorced = 4;
 
-        // Dialog_ModSettings: a 900 x 700 window with an 18 margin gives the mod 864 x 584 below its title.
+        // Dialog_ModSettings: a 900 x 700 window with an 18 margin gives the mod 864 x 584 below its title, inside the
+        // margin. The settings window checks that the open window does.
         private static readonly Rect SettingsRect = new Rect(0f, 40f, 864f, 584f);
 
         private readonly string scenario;
@@ -58,6 +62,10 @@ namespace LRTest
         private string stateDetail = "not drawn";
         private bool longNumberFits, offFits;
         private string longNumberDetail = "not drawn", offDetail = "not drawn";
+        private Click[] clicks;
+        private int clickIndex, clickPhase;
+        private Vector2 clickAt;
+        private SynchronizationContext mainThread;
         private Pawn a, b, c, d;
 
         private static LessRebuffSettings Settings => LessRebuffMod.Settings;
@@ -112,8 +120,8 @@ namespace LRTest
                         return;
                     case 1:
                         // The default settings, but with the first event's mood limit at 0 ("off") and the third's at the
-                        // highest, so the screenshot below shows the same page each run, with a [-] and a [+] that can't
-                        // change their limit.
+                        // highest, so the screenshots below show the same page each run, with a [-] and a [+] that can't
+                        // change their limit. The clicks after them start from these settings.
                         Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
                         Settings.SetMoodLimit(Rebuffed, 0);
                         Settings.SetMoodLimit(BrokeUp, LessRebuffSettings.Highest);
@@ -153,10 +161,32 @@ namespace LRTest
                             return;
                         }
                         Check(Find.WindowStack.IsOpen(dialog), "the settings window opened and stayed open for 30 frames");
+                        WindowFitChecks();
                         if (shotKeys != null)
                         {
                             Check(shotKeys.Select((k, i) => k.Translate() == shotOriginals[i]).All(x => x),
                                 "after the second screenshot, the page's texts are the language's own again");
+                        }
+                        clicks = Clicks();
+                        clickIndex = clickPhase = 0;
+                        mainThread = SynchronizationContext.Current;
+                        step = 5;
+                        return;
+                    case 5:
+                        if (!ClickStep())
+                        {
+                            return;
+                        }
+                        // The mouse leaves the game's window, as the engine has it when the real one does, so the page
+                        // checks that follow don't have it over a cell.
+                        mainThread?.Post(_ => EngineInput.QueueMouseMove(new Vector2(-1f, -1f)), null);
+                        frames = 0;
+                        step = 6;
+                        return;
+                    case 6:
+                        if (++frames < 3)
+                        {
+                            return;
                         }
                         dialog.Close(doCloseSound: false);
                         drawPending = true;
@@ -286,6 +316,120 @@ namespace LRTest
             }
             drawPending = false;
         }
+
+        // The settings window, open, must fit the game's window whole, as the screenshots show it, and give the page the
+        // rect the checks draw it in: Dialog_ModSettings puts it inside the window's margin, below the title and above
+        // the close button.
+        private void WindowFitChecks()
+        {
+            Rect window = dialog.windowRect;
+            Rect page = new Rect(0f, 40f, window.width - 2f * Window.StandardMargin, window.height - 2f * Window.StandardMargin - 40f - Window.CloseButSize.y);
+            Check(window.xMin >= 0f && window.yMin >= 0f && window.xMax <= UI.screenWidth && window.yMax <= UI.screenHeight && page == SettingsRect,
+                "the settings window fits the game's window whole, and gives the page the space the checks draw it in",
+                "window " + window + " in " + UI.screenWidth + " x " + UI.screenHeight + " at a UI scale of " + Prefs.UIScale + "; page " + page + ", checks " + SettingsRect);
+        }
+
+        /// <summary>A click on the open settings window, and the limits it should leave in the settings and the game.</summary>
+        private sealed record Click(int Button, string What, int[] Mood, int[] Opinion);
+
+        // A [-] and a [+] in each column, and every preset, from the screenshots' settings: the defaults, but the mood
+        // limit of Rebuffed at 0 (off) and that of BrokeUp at 10. The last click gives the defaults again.
+        private static Click[] Clicks()
+        {
+            int[] ones = Enumerable.Repeat(1, RomanceThoughts.All.Count).ToArray();
+            return new[]
+            {
+                new Click(LimitButton(Rebuffed, false, true), "Rebuffed's mood [+], from off", new[] { 1, 1, 10, 1, 1, 1 }, VanillaOpinion),
+                new Click(LimitButton(HadToRebuff, true, false), "HadToRebuff's opinion [-]", new[] { 1, 1, 10, 1, 1, 1 }, new[] { 5, 4, 1, 1, 1, 1 }),
+                new Click(LimitButton(BrokeUp, false, false), "BrokeUp's mood [-], from 10", new[] { 1, 1, 9, 1, 1, 1 }, new[] { 5, 4, 1, 1, 1, 1 }),
+                new Click(LimitButton(Divorced, true, true), "Divorced's opinion [+]", new[] { 1, 1, 9, 1, 1, 1 }, new[] { 5, 4, 1, 1, 2, 1 }),
+                new Click(PresetButton(LessRebuffSettings.Preset.Vanilla), "the Vanilla preset", VanillaMood, VanillaOpinion),
+                new Click(PresetButton(LessRebuffSettings.Preset.LessRebuffOpinion), "the Less Rebuff + opinion preset", ones, ones),
+                new Click(PresetButton(LessRebuffSettings.Preset.LessRebuff), "the Less Rebuff preset", ones, VanillaOpinion)
+            };
+        }
+
+        // A button's index in SettingsWindow.LastButtons.
+        private static int PresetButton(LessRebuffSettings.Preset preset) => LessRebuffSettings.AllPresets.ToList().IndexOf(preset);
+        private static int LimitButton(int row, bool opinion, bool plus) => LessRebuffSettings.AllPresets.Count + 4 * row + (opinion ? 2 : 0) + (plus ? 1 : 0);
+
+        // The clicks, one step a frame, through the game's own input, as a player's mouse gives it: the mouse goes to the
+        // button's center and presses, then lets go. The page must then have changed the settings and given the game the
+        // new limits, with the window still open (closing it applies them too). Each frame the engine runs what was posted
+        // to the main thread, then reads the mouse's buttons, then updates the game, and it forgets a press or release at
+        // the end of the frame, so each change is posted from here for the next frame. Returns true once every click is
+        // done, or one wasn't taken.
+        private bool ClickStep()
+        {
+            if (clickIndex >= clicks.Length)
+            {
+                return true;
+            }
+            Click click = clicks[clickIndex];
+            if (clickPhase == 0)
+            {
+                int buttons = LessRebuffSettings.AllPresets.Count + 4 * RomanceThoughts.All.Count;
+                if (mainThread == null || SettingsWindow.LastButtons.Count != buttons)
+                {
+                    Check(false, "the harness can click the settings window",
+                        mainThread == null ? "no main-thread context to post to" : SettingsWindow.LastButtons.Count + " buttons drawn, not " + buttons);
+                    clickIndex = clicks.Length;
+                    return true;
+                }
+                Vector2 down = clickAt = MouseAt(SettingsWindow.LastButtons[click.Button]);
+                mainThread.Post(_ =>
+                {
+                    EngineInput.QueueMouseMove(down);
+                    EngineInput.QueueMouseButton(0, true, down);
+                }, null);
+                clickPhase = 1;
+                frames = 0;
+                return false;
+            }
+            bool pressed = EngineMouse.current.leftButton.isPressed;
+            if (clickPhase == 1 && pressed)
+            {
+                Vector2 up = clickAt;
+                mainThread.Post(_ => EngineInput.QueueMouseButton(0, false, up), null);
+                clickPhase = 2;
+                frames = 0;
+            }
+            else if (clickPhase == 2 && !pressed)
+            {
+                CheckClick(click);
+                clickIndex++;
+                clickPhase = 0;
+            }
+            else if (++frames > 60)
+            {
+                Check(false, "the game took the click on " + click.What, "the mouse button was " + (pressed ? "still down" : "never down") + " after 60 frames");
+                clickIndex = clicks.Length;
+                return true;
+            }
+            return false;
+        }
+
+        // The center of a button of the open settings window, given from the page's corner, as the game's input takes
+        // the mouse: in the game window's pixels, from its bottom left corner.
+        private Vector2 MouseAt(Rect button)
+        {
+            Vector2 ui = dialog.windowRect.position + new Vector2(Window.StandardMargin, Window.StandardMargin) + SettingsRect.position + button.center;
+            return new Vector2(ui.x * Prefs.UIScale, (UI.screenHeight - ui.y) * Prefs.UIScale);
+        }
+
+        private void CheckClick(Click click)
+        {
+            int[] all = Enumerable.Range(0, RomanceThoughts.All.Count).ToArray();
+            int[] mood = all.Select(Settings.MoodLimit).ToArray(), opinion = all.Select(Settings.OpinionLimit).ToArray();
+            int[] gameMood = all.Select(i => LiveMood(i).stackLimit).ToArray(), gameOpinion = all.Select(i => LiveOpinion(i).stackLimitForSameOtherPawn).ToArray();
+            bool open = Find.WindowStack.IsOpen(dialog);
+            Check(open && mood.SequenceEqual(click.Mood) && opinion.SequenceEqual(click.Opinion) && gameMood.SequenceEqual(click.Mood) && gameOpinion.SequenceEqual(click.Opinion),
+                "clicking " + click.What + " in the settings window changes the settings, and the game's limits, while the window is open",
+                "settings " + LimitsText(mood, opinion) + ", game " + LimitsText(gameMood, gameOpinion) + ", expected " + LimitsText(click.Mood, click.Opinion)
+                    + (open ? "" : "; the window closed"));
+        }
+
+        private static string LimitsText(int[] mood, int[] opinion) => "mood [" + string.Join(",", mood) + "] opinion [" + string.Join(",", opinion) + "]";
 
         // Tooltips are built only for the cell under the mouse. First with the mouse off the page: drawing it must build
         // none of the event tooltips. For this their descriptions are made very long, so that building even one allocates
@@ -987,22 +1131,25 @@ namespace LRTest
             Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
             Settings.SetMoodLimit(Rebuffed, 5);
             Settings.SetMoodLimit(BrokeUp, 3);
+            Settings.SetOpinionLimit(BrokeUp, 0);
             Settings.SetMoodLimit(Divorced, 0);
             Settings.SetOpinionLimit(Rebuffed, 2);
             mod.WriteSettings();
-            CheckLimits("settings applied when written", new[] { 5, 1, 3, 1, 0, 1 }, new[] { 2, 5, 1, 1, 1, 1 });
+            CheckLimits("settings applied when written", new[] { 5, 1, 3, 1, 0, 1 }, new[] { 2, 5, 0, 1, 1, 1 });
 
             string path = SettingsPath();
             string xml = File.Exists(path) ? File.ReadAllText(path) : "";
             Log.Message(P + "settings file " + path + ":\n" + xml);
             Check(xml.Contains("<mood_Rebuffed>-1</mood_Rebuffed>"), "a limit equal to the game's own is saved as vanilla (-1)");
-            Check(xml.Contains("<mood_BrokeUp>3</mood_BrokeUp>") && xml.Contains("<mood_Divorced>0</mood_Divorced>") && xml.Contains("<opinion_Rebuffed>2</opinion_Rebuffed>"),
-                "changed limits are saved, 0 included");
-            Check(!xml.Contains("mood_HadToRebuff") && !xml.Contains("opinion_BrokeUp"), "default limits aren't written");
+            Check(xml.Contains("<mood_BrokeUp>3</mood_BrokeUp>") && xml.Contains("<opinion_BrokeUp>0</opinion_BrokeUp>") && xml.Contains("<mood_Divorced>0</mood_Divorced>")
+                && xml.Contains("<opinion_Rebuffed>2</opinion_Rebuffed>"), "changed limits are saved, a mood and an opinion limit of 0 included");
+            Check(!xml.Contains("mood_HadToRebuff") && !xml.Contains("opinion_Divorced"), "default limits aren't written");
 
             LessRebuffSettings loaded = LoadedModManager.ReadModSettings<LessRebuffSettings>(mod.Content.FolderName, mod.GetType().Name);
             Check(loaded.MoodLimit(Rebuffed) == 5 && loaded.MoodLimit(HadToRebuff) == 1 && loaded.MoodLimit(BrokeUp) == 3 && loaded.MoodLimit(Divorced) == 0
-                && loaded.OpinionLimit(Rebuffed) == 2 && loaded.OpinionLimit(HadToRebuff) == 5, "the saved settings load back, 0 included");
+                && loaded.OpinionLimit(Rebuffed) == 2 && loaded.OpinionLimit(HadToRebuff) == 5 && loaded.OpinionLimit(BrokeUp) == 0,
+                "the saved settings load back, a mood and an opinion limit of 0 included",
+                "mood " + string.Join(",", RomanceThoughts.All.Select((_, i) => loaded.MoodLimit(i))) + ", opinion " + string.Join(",", RomanceThoughts.All.Select((_, i) => loaded.OpinionLimit(i))));
 
             // In a hand-edited file, a negative limit other than -1 would mean no limit, which the page offers only as the
             // game's own: it loads as the default, as a missing one does, not as 0, which turns the penalty off.
@@ -1066,15 +1213,20 @@ namespace LRTest
             }
         }
 
-        // After reload, from the main menu: the language was changed, so the game loaded new thoughts. The mod must use
-        // those, and have given them the settings' limits; ReloadChecks follows.
+        // After reload, from the main menu: the language was changed twice, during startup and at the main menu once
+        // startup was done, so the game loaded new thoughts each time. The mod must use the last ones, and have given
+        // them the settings' limits; ReloadChecks follows.
         private void LanguageChecks()
         {
-            Check(LRLanguageSwitch.Switched, "the game was started after the change of language");
+            Check(LRLanguageSwitch.Switched, "the game was started after both changes of language");
             Check(LRLanguageSwitch.DefsBefore != null && RomanceThoughts.All.Select((_, i) => LiveMood(i)).All(def => !LRLanguageSwitch.DefsBefore.Contains(def)),
-                "the change of language made the game load new thoughts");
+                "the changes of language made the game load new thoughts");
+            Check(LRLanguageSwitch.ReadyAtMenu, "at the main menu, once startup was done, the mod held the thoughts the game had loaded, with the settings' limits",
+                LRLanguageSwitch.MenuDetail);
+            Check(LRLanguageSwitch.DefsAtMenu != null && RomanceThoughts.All.Select((_, i) => LiveMood(i)).All(def => !LRLanguageSwitch.DefsAtMenu.Contains(def)),
+                "the change of language at the main menu made the game load new thoughts again");
             string stale = string.Join(", ", RomanceThoughts.All.Where((t, i) => t.MoodDef != LiveMood(i) || t.OpinionDef != LiveOpinion(i)).Select(t => t.key));
-            Check(stale.Length == 0, "the mod, and its settings page, use the thoughts the game loaded after the change", "still the old ones: " + stale);
+            Check(stale.Length == 0, "the mod, and its settings page, use the thoughts the game loaded after the change at the main menu", "still the old ones: " + stale);
             Check(RomanceThoughts.All.Select((t, i) => t.VanillaMoodLimit == VanillaMood[i] && t.VanillaOpinionLimit == VanillaOpinion[i]).All(x => x),
                 "the game's own limits are recorded again from the new thoughts, not from the ones the mod changed",
                 string.Join(", ", RomanceThoughts.All.Select(t => t.key + " " + t.VanillaMoodLimit + "/" + t.VanillaOpinionLimit)));
@@ -1084,11 +1236,13 @@ namespace LRTest
         private void ReloadChecks()
         {
             Check(File.Exists(SettingsPath()), "the settings file from the main scenario is there");
-            CheckLimits("saved settings applied at startup", new[] { 5, 1, 3, 1, 0, 1 }, new[] { 2, 5, 1, 1, 1, 1 });
+            CheckLimits("saved settings applied at startup", new[] { 5, 1, 3, 1, 0, 1 }, new[] { 2, 5, 0, 1, 1, 1 });
             Check(Settings.CurrentPreset() == null, "the saved settings match no preset");
             ClearAll();
             Gain(LiveMood(BrokeUp), b, c, d);
             Check(Memories(a, LiveMood(BrokeUp)).Count == 3, "three break-ups stack, as saved");
+            Gain(LiveOpinion(BrokeUp), b, c, d);
+            Check(Memories(a, LiveOpinion(BrokeUp)).Count == 0, "those break-ups give no opinion penalty, as saved (0)", Describe(Memories(a, LiveOpinion(BrokeUp))));
             Gain(LiveMood(Divorced), b, c);
             Check(Memories(a, LiveMood(Divorced)).Count == 0, "a divorce gives no mood penalty, as saved (0)", Describe(Memories(a, LiveMood(Divorced))));
             OpinionStacking("as saved", Rebuffed, 3, 2);
@@ -1263,10 +1417,11 @@ namespace LRTest
     }
 
     /// <summary>
-    /// For -lrtest=language, which starts the game without -quicktest, so it stops at the main menu. As the game finishes
-    /// loading, this changes the language to the one in use, as choosing it in the options would: the game clears all its
-    /// defs and loads them again, without restarting. A few seconds later it starts a quick test game, where
-    /// LRTestComponent checks.
+    /// For -lrtest=language, which starts the game without -quicktest, so it stops at the main menu. It changes the
+    /// language to the one in use twice, as choosing it in the options would: the game clears all its defs and loads them
+    /// again, without restarting. First as the game finishes loading, before Less Rebuff has applied its settings, then at
+    /// the main menu once it has, as a player can (the game allows it only there). A few seconds later it starts a quick
+    /// test game, where LRTestComponent checks.
     /// </summary>
     [StaticConstructorOnStartup]
     public static class LRLanguageSwitch
@@ -1274,8 +1429,21 @@ namespace LRTest
         /// <summary>The mood thoughts the game loaded at startup, indexed like RomanceThoughts.All.</summary>
         public static ThoughtDef[] DefsBefore { get; }
 
-        /// <summary>Whether the game in progress was started after the change of language.</summary>
+        /// <summary>The mood thoughts the mod held at the main menu, before the second change of language.</summary>
+        public static ThoughtDef[] DefsAtMenu { get; private set; }
+
+        /// <summary>
+        /// Whether, at the main menu before the second change, the mod held the thoughts the game had loaded, with the
+        /// settings' limits; <see cref="MenuDetail"/> says what it held.
+        /// </summary>
+        public static bool ReadyAtMenu { get; private set; }
+
+        public static string MenuDetail { get; private set; } = "not checked";
+
+        /// <summary>Whether the game in progress was started after both changes of language.</summary>
         public static bool Switched { get; private set; }
+
+        private static int menuChecks;
 
         static LRLanguageSwitch()
         {
@@ -1284,11 +1452,33 @@ namespace LRTest
                 return;
             }
             DefsBefore = RomanceThoughts.All.Select(t => DefDatabase<ThoughtDef>.GetNamed(t.moodDefName)).ToArray();
-            Log.Message("[LRTEST] changing the language to " + LanguageDatabase.activeLanguage.folderName + " again, which reloads the game's defs");
-            // Queues the reload. The game runs events in order, so the ones below wait, then start the game.
+            Log.Message("[LRTEST] changing the language to " + LanguageDatabase.activeLanguage.folderName + " again during startup, which reloads the game's defs");
+            // Queues the reload. The game runs events in order, so the ones below wait for it.
             LanguageDatabase.SelectLanguage(LanguageDatabase.activeLanguage);
             // Starting the game the moment the reload ended once stopped RimWorld 1.7's engine with a fatal error ("stalled
             // cross-thread pipe"). A player can't start one that quickly, and a few seconds at the menu avoided it.
+            LongEventHandler.QueueLongEvent(Wait(5f), "LoadingLongEvent");
+            LongEventHandler.QueueLongEvent(SwitchAtMenu, "LoadingLongEvent", false, null);
+        }
+
+        // At the main menu, once startup is done: Less Rebuff applies its settings in a long event it queues after the
+        // ones above, so until it has, this queues itself again, behind it. Then this changes the language once more,
+        // and starts the game a few seconds later.
+        private static void SwitchAtMenu()
+        {
+            menuChecks++;
+            bool ready = ModReady(out string held);
+            if (!ready && menuChecks < 20)
+            {
+                LongEventHandler.QueueLongEvent(SwitchAtMenu, "LoadingLongEvent", false, null);
+                return;
+            }
+            ReadyAtMenu = ready;
+            MenuDetail = "on check " + menuChecks + ", mood/opinion limits: " + held;
+            DefsAtMenu = RomanceThoughts.All.Select(t => t.MoodDef).ToArray();
+            Log.Message("[LRTEST] at the main menu, the mod holds the thoughts " + MenuDetail);
+            Log.Message("[LRTEST] changing the language to " + LanguageDatabase.activeLanguage.folderName + " again at the main menu, which reloads the game's defs");
+            LanguageDatabase.SelectLanguage(LanguageDatabase.activeLanguage);
             LongEventHandler.QueueLongEvent(Wait(5f), "LoadingLongEvent");
             LongEventHandler.QueueLongEvent(() =>
             {
@@ -1296,6 +1486,24 @@ namespace LRTest
                 Root_Play.SetupForQuickTestPlay();
                 PageUtility.InitGameStart();
             }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+        }
+
+        // Whether the mod holds the thoughts the game has loaded, and has given them the settings' limits.
+        private static bool ModReady(out string held)
+        {
+            LessRebuffSettings settings = LessRebuffMod.Settings;
+            bool ready = settings != null;
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < RomanceThoughts.All.Count; i++)
+            {
+                RomanceThought t = RomanceThoughts.All[i];
+                bool current = t.MoodDef != null && t.MoodDef == DefDatabase<ThoughtDef>.GetNamedSilentFail(t.moodDefName)
+                    && t.OpinionDef != null && t.OpinionDef == DefDatabase<ThoughtDef>.GetNamedSilentFail(t.opinionDefName);
+                ready &= current && settings != null && t.MoodDef.stackLimit == settings.MoodLimit(i) && t.OpinionDef.stackLimitForSameOtherPawn == settings.OpinionLimit(i);
+                text.Append(i == 0 ? "" : ", ").Append(t.key).Append(current ? " " + t.MoodDef.stackLimit + "/" + t.OpinionDef.stackLimitForSameOtherPawn : " not the game's thoughts");
+            }
+            held = text.ToString();
+            return ready;
         }
 
         private static IEnumerable Wait(float seconds)
