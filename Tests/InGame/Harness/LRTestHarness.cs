@@ -72,6 +72,8 @@ namespace LRTest
         private string nullStageDraw = "not drawn";
         private long tipsAwayBytes = -1, oneTipBytes = -1;
         private string tipsAwayDetail = "not drawn";
+        private bool rowTipInSight, rowTipOutOfSight = true, headerTipOverRow;
+        private string scrolledTipsDetail = "not drawn";
         private int tipsShown = -1;
         private string tipsDetail = "not drawn";
         private bool stateKept;
@@ -300,6 +302,10 @@ namespace LRTest
                         Check(offFits, "a limit of 0 shows \"" + SettingsWindow.LimitText(0) + "\", which fits also when a translation makes it wider than \"" + SettingsWindow.LimitText(-1) + "\"", offDetail);
                         Check(stateKept, "drawn with another text alignment, color and font, and word wrap off, the page looks the same and puts all four back", stateDetail);
                         Check(tipsShown == RomanceThoughts.All.Count + 3, "the page still offers each event's tooltip, with its text, the first preset's, and two values'", tipsDetail);
+                        Check(rowTipInSight, "in a page too short for every row, the first row's mood strength offers its tooltip with the mouse over it", scrolledTipsDetail);
+                        Check(!rowTipOutOfSight && headerTipOverRow,
+                            "with that row scrolled out of sight, under the column headers, the mouse over its strength there gets the Strength header's tooltip, not the hidden row's",
+                            scrolledTipsDetail);
                         RomanceThought first = RomanceThoughts.All[Rebuffed];
                         Check(first.VanillaMoodLimit == VanillaMood[Rebuffed] && first.VanillaOpinionLimit == VanillaOpinion[Rebuffed]
                             && first.MoodDef.stackLimit == Settings.MoodLimit(Rebuffed) && first.OpinionDef.stackLimitForSameOtherPawn == Settings.OpinionLimit(Rebuffed)
@@ -455,6 +461,7 @@ namespace LRTest
                 }
 
                 TooltipChecks();
+                ScrolledRowTipChecks();
                 GuiStateChecks();
                 LongTextChecks();
             }
@@ -673,17 +680,87 @@ namespace LRTest
             }
         }
 
+        // Rows that scroll out of sight lie under the page's headers and presets, or its footnote, so the mouse can be
+        // over one of them there. The game's scroll view (Widgets.BeginScrollView) blocks the mouse inside it while it is
+        // outside the view (Mouse.IsOver), so such a row must offer no tooltip. In a page too short for every row, the
+        // mouse is put over the first row's mood strength: the engine takes the mouse from the real cursor, so the page is
+        // drawn in a GUI group placed for the cursor to fall there. With the rows at the top, that strength, in sight,
+        // must offer its tooltip, which shows that the mouse reaches the page. Scrolled by one row, it lies under the
+        // Strength column's header, whose tooltip the mouse must get instead. The scroll position is put back after.
+        private void ScrolledRowTipChecks()
+        {
+            Rect page = new Rect(SettingsRect.x, SettingsRect.y, SettingsRect.width, ShortPageHeight);
+            // The first row's [-] and [+] for its strength, and the second row's [-], from the page's corner.
+            int minus = ValueButton(Rebuffed, false, SettingsWindow.Strength, false), plus = ValueButton(Rebuffed, false, SettingsWindow.Strength, true);
+            int nextRow = ValueButton(Rebuffed, true, SettingsWindow.Strength, false);
+            string rowTip = SettingsWindow.CellTip(RomanceThoughts.All[Rebuffed], Settings, false, SettingsWindow.Strength);
+            int rowId = new TipSignal(rowTip).uniqueId, headerId = new TipSignal("LessRebuff_ColumnStrength_Desc".Translate().Resolve()).uniqueId;
+            IDictionary activeTips = ActiveTips();
+            Vector2 scroll = PageScroll;
+            try
+            {
+                PageScroll = Vector2.zero;
+                DrawAway(page);
+                bool scrolls = SettingsWindow.LastDrawScrolled;
+                Rect[] buttons = SettingsWindow.LastButtons.ToArray();
+                Vector2 inSight = new Vector2((buttons[minus].xMax + buttons[plus].xMin) / 2f, buttons[minus].center.y);
+                float rowHeight = buttons[nextRow].y - buttons[minus].y;
+                activeTips.Remove(rowId);
+                Vector2 seen = DrawWithMouseAt(page, inSight);
+                // The engine places the mouse on a grid finer than a pixel.
+                rowTipInSight = scrolls && Vector2.Distance(seen, inSight) < 1f && activeTips.Contains(rowId);
+                string detail = "scrolls " + scrolls + "; in sight, the mouse at " + inSight + ", seen at " + seen + ", the row's tooltip " + rowTipInSight;
+
+                PageScroll = new Vector2(0f, rowHeight);
+                DrawAway(page);
+                buttons = SettingsWindow.LastButtons.ToArray();
+                Vector2 outOfSight = new Vector2((buttons[minus].xMax + buttons[plus].xMin) / 2f, buttons[minus].center.y);
+                activeTips.Remove(rowId);
+                activeTips.Remove(headerId);
+                seen = DrawWithMouseAt(page, outOfSight);
+                bool there = Vector2.Distance(seen, outOfSight) < 1f && Mathf.Approximately(outOfSight.y, inSight.y - rowHeight) && Mathf.Approximately(PageScroll.y, rowHeight);
+                rowTipOutOfSight = !there || activeTips.Contains(rowId);
+                headerTipOverRow = there && activeTips.Contains(headerId);
+                scrolledTipsDetail = detail + "; scrolled by " + PageScroll.y + " of a row's " + rowHeight + ", the mouse at " + outOfSight + ", seen at " + seen
+                    + ", the row's tooltip " + activeTips.Contains(rowId) + ", the header's " + activeTips.Contains(headerId);
+            }
+            finally
+            {
+                PageScroll = scroll;
+            }
+        }
+
         /// <summary>
         /// Draws the page in a GUI group far off the screen, where the real mouse can't be over it. Returns the mouse
         /// position in the group, as the page saw it.
         /// </summary>
-        private static Vector2 DrawAway()
+        private static Vector2 DrawAway() => DrawAway(SettingsRect);
+
+        private static Vector2 DrawAway(Rect page)
         {
-            Widgets.BeginGroup(new Rect(-100000f, -100000f, SettingsRect.xMax, SettingsRect.yMax));
+            Widgets.BeginGroup(new Rect(-100000f, -100000f, page.xMax, page.yMax));
             try
             {
-                SettingsWindow.Draw(SettingsRect, Settings);
+                SettingsWindow.Draw(page, Settings);
                 return Event.current.mousePosition;
+            }
+            finally
+            {
+                Widgets.EndGroup();
+            }
+        }
+
+        /// <summary>
+        /// Draws the page in <paramref name="page"/>, in a GUI group placed so that the real mouse is at
+        /// <paramref name="target"/> from the page's corner. Returns where the page saw the mouse, from its corner.
+        /// </summary>
+        private static Vector2 DrawWithMouseAt(Rect page, Vector2 target)
+        {
+            Widgets.BeginGroup(new Rect(Event.current.mousePosition - page.position - target, page.max));
+            try
+            {
+                SettingsWindow.Draw(page, Settings);
+                return Event.current.mousePosition - page.position;
             }
             finally
             {
