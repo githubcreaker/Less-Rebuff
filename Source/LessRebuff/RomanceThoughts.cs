@@ -487,7 +487,11 @@ namespace LessRebuff
             }
         }
 
-        /// <summary>A percentage of the game's own value, as the settings give a strength or duration.</summary>
-        internal static float Scaled(float value, int percent) => value * percent / 100f;
+        /// <summary>
+        /// A percentage of the game's own value, as the settings give a strength or duration. At 100% it is that value
+        /// exactly: multiplied by 100 and divided again, some values with three decimals or more come back a little off,
+        /// which can make a duration a tick shorter.
+        /// </summary>
+        internal static float Scaled(float value, int percent) => percent == LessRebuffSettings.DefaultPercent ? value : value * percent / 100f;
     }
 }

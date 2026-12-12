@@ -489,8 +489,9 @@ namespace LessRebuff
         /// the penalty's effect with the settings and in the game, from the thought's first stage, the only one the game's
         /// own romance thoughts have, saying so where the thought has more, and for an opinion penalty that isn't whole,
         /// that the game rounds it; for a duration, how many days it lasts, likewise, or why the page has none where
-        /// another penalty sets it. While the penalty is off, a strength's and a duration's say what they still apply to.
-        /// Null where the event's thought is missing, or the first stage of a strength's.
+        /// another penalty sets it. While the penalty is off, a strength's and a duration's say what they still apply to,
+        /// also a strength's whose thought's first stage is null, which has no effect to give. Null where the event's
+        /// thought is missing, or where that first stage is null and the penalty isn't off.
         /// </summary>
         internal static string CellTip(RomanceThought t, LessRebuffSettings settings, bool opinion, int column)
         {
@@ -522,7 +523,9 @@ namespace LessRebuff
                     ThoughtStage first = FirstStage(def);
                     if (first == null)
                     {
-                        return null;
+                        // No effect to give, but while the penalty is off, the tooltip still says what the strength does.
+                        tip = null;
+                        break;
                     }
                     float game = t.VanillaValue(first, opinion);
                     int strength = opinion ? settings.OpinionStrength(t) : settings.MoodStrength(t);
@@ -552,7 +555,8 @@ namespace LessRebuff
             {
                 return tip;
             }
-            return tip + "\n\n" + (ValueApplies(t, settings, opinion, column) ? "LessRebuff_OffExisting" : "LessRebuff_OffNothing").Translate();
+            string off = (ValueApplies(t, settings, opinion, column) ? "LessRebuff_OffExisting" : "LessRebuff_OffNothing").Translate();
+            return tip == null ? off : tip + "\n\n" + off;
         }
 
         /// <summary>The width of each value's column, on a page <paramref name="width"/> wide.</summary>

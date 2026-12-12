@@ -1250,6 +1250,7 @@ namespace LRTest
 
             ValueChecks();
             OffValueChecks();
+            ExactDefaultChecks();
             StageChangeChecks();
             ExplicitChoiceChecks();
             LimitStepChecks();
@@ -1657,10 +1658,13 @@ namespace LRTest
         // time, so those settings still change them, and the page keeps their buttons, with a tooltip that says so. An
         // opinion penalty keeps the strength it started with, so with its limit at 0 its strength changes nothing, and the
         // page makes its buttons inactive. The settings go back as they were after.
+        // A thought's first stage may be null, as the game allows: the strength's tooltip then has no value to give, but
+        // with the penalty off it must still say what the strength does. The stages go back after.
         private void OffValueChecks()
         {
             RomanceThought t = RomanceThoughts.All[Rebuffed];
             ThoughtDef mood = t.MoodDef, opinion = t.OpinionDef;
+            ThoughtStage moodStage = mood.stages[0], opinionStage = opinion.stages[0];
             Dictionary<string, int>[] saved = SaveStored();
             try
             {
@@ -1706,10 +1710,67 @@ namespace LRTest
                 Settings.SetOpinionLimit(t, 1);
                 tips = values.Select(v => SettingsWindow.CellTip(t, Settings, v.opinion, v.column) ?? "").ToArray();
                 Check(tips.All(tip => !tip.Contains(existing) && !tip.Contains(nothing)), "with the limits above 0, they don't", string.Join(" | ", tips));
+
+                ClearAll();
+                mood.stages[0] = null;
+                opinion.stages[0] = null;
+                string[] nullTips = new[] { false, true }.Select(side => SettingsWindow.CellTip(t, Settings, side, SettingsWindow.Strength)).ToArray();
+                Check(nullTips.All(tip => tip == null), "with a null first stage, and the limits above 0, the strengths have no tooltip",
+                    string.Join(" | ", nullTips.Select(tip => tip ?? "none")));
+                Settings.SetMoodLimit(t, 0);
+                Settings.SetOpinionLimit(t, 0);
+                nullTips = new[] { false, true }.Select(side => SettingsWindow.CellTip(t, Settings, side, SettingsWindow.Strength)).ToArray();
+                Check(nullTips[0] == existing && nullTips[1] == nothing,
+                    "with a null first stage, and both limits at 0, the strengths' tooltips still say that the mood strength applies only to the penalties colonists already have, and the opinion strength does nothing",
+                    string.Join(" | ", nullTips.Select(tip => tip ?? "none")));
             }
             finally
             {
+                mood.stages[0] = moodStage;
+                opinion.stages[0] = opinionStage;
                 ClearAll();
+                RestoreStored(saved);
+                RomanceThoughts.Apply(Settings);
+            }
+        }
+
+        // At 100%, a strength or duration must be the game's own value, exactly. Another mod's value may have more decimals
+        // than the game's, and float arithmetic doesn't give every such value back: 0.041 times 100, then divided by 100, is
+        // a little less, which makes a duration of 0.041 days a tick shorter. First every value with up to three decimals,
+        // from -100 to 100, as the game reads it from a def; then the mood thought of Rebuffed, with 0.041 days recorded as
+        // the game's own duration. The settings and the duration go back after.
+        private void ExactDefaultChecks()
+        {
+            int count = 0;
+            List<string> changed = new List<string>();
+            for (int n = -100000; n <= 100000; n++, count++)
+            {
+                string text = (n / 1000m).ToString(CultureInfo.InvariantCulture);
+                float value = float.Parse(text, CultureInfo.InvariantCulture), scaled = RomanceThoughts.Scaled(value, LessRebuffSettings.DefaultPercent);
+                if (BitConverter.SingleToInt32Bits(scaled) != BitConverter.SingleToInt32Bits(value))
+                {
+                    changed.Add(text + " gives " + scaled.ToString("R", CultureInfo.InvariantCulture));
+                }
+            }
+            Check(changed.Count == 0, "at 100%, each of the " + count + " values with up to three decimals from -100 to 100 is exactly the game's own",
+                changed.Count + " are not, as " + string.Join(", ", changed.Take(5)));
+
+            RomanceThought t = RomanceThoughts.All[Rebuffed];
+            float game = t.VanillaMoodDays;
+            Dictionary<string, int>[] saved = SaveStored();
+            try
+            {
+                RestoreStored(NoneStored());
+                t.VanillaMoodDays = 0.041f;
+                RomanceThoughts.Apply(Settings);
+                float days = t.MoodDef.durationDays;
+                Check(BitConverter.SingleToInt32Bits(days) == BitConverter.SingleToInt32Bits(0.041f) && t.MoodDef.DurationTicks == 2460,
+                    "with 0.041 days recorded as the game's own duration of a thought, at 100% the thought lasts exactly that, 2460 ticks",
+                    days.ToString("R", CultureInfo.InvariantCulture) + " days, " + t.MoodDef.DurationTicks + " ticks");
+            }
+            finally
+            {
+                t.VanillaMoodDays = game;
                 RestoreStored(saved);
                 RomanceThoughts.Apply(Settings);
             }
