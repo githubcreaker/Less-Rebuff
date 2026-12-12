@@ -29,6 +29,16 @@ RESULTS="$WORK/results"
 # language.
 SCENARIOS=(main reload language addon addon-off addon-on addon-language)
 
+# The scenario whose settings file a scenario starts from, as above; none for main.
+builds_on() {
+  case "$1" in
+    reload | language | addon) echo main ;;
+    addon-off) echo addon ;;
+    addon-on) echo addon-off ;;
+    addon-language) echo addon-on ;;
+  esac
+}
+
 die() {
   echo "run.sh: $*" >&2
   exit 2
@@ -88,9 +98,14 @@ for lock in "${LOCKS[@]}"; do
   echo "$$" >"$lock/pid"
 done
 
-if pgrep -x RimWorld >/dev/null; then
-  die "RimWorld is running; quit it first."
-fi
+# pgrep exits with 1 when nothing matches, and with 2 or 3 when it couldn't look.
+pgrep_status=0
+pgrep -x RimWorld >/dev/null || pgrep_status=$?
+case "$pgrep_status" in
+  0) die "RimWorld is running; quit it first." ;;
+  1) ;;
+  *) die "couldn't check whether RimWorld is running (pgrep exited with $pgrep_status)." ;;
+esac
 for f in "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY"; do
   [ ! -e "$f" ] || die "$f is left from a run that didn't finish. Make sure no run is going, then delete it."
 done
@@ -220,8 +235,13 @@ EOF
 }
 
 failed=0
+# One line per scenario for the summary at the end, and " main=PASSED reload=FAILED ": how each scenario did, for those
+# that build on it.
+summary=()
+outcomes=" "
 for scenario in "${SCENARIOS[@]}"; do
   run_id="$scenario-$$-$RANDOM"
+  started=$(date +%s)
   log_copy="$RESULTS/player-$scenario.log"
   echo
   echo "== $scenario"
@@ -284,13 +304,32 @@ for scenario in "${SCENARIOS[@]}"; do
     echo "note: $early_errors error record(s) from the engine before the game started, not counted"
   fi
 
+  # A scenario that fails after the one it builds on failed may fail only for that: say so, and which one.
+  parent=$(builds_on "$scenario")
+  if [ ${#problems[@]} -gt 0 ] && [ -n "$parent" ]; then
+    case "$outcomes" in
+      *" $parent=FAILED "*) problems+=("it builds on $parent, which failed") ;;
+    esac
+  fi
+
+  took="$(($(date +%s) - started)) s"
   if [ ${#problems[@]} -eq 0 ]; then
     echo "PASSED $scenario: ${result#\[LRTEST\] RESULT PASS }"
+    outcomes="$outcomes$scenario=PASSED "
+    summary+=("  $scenario: passed in $took")
   else
     failed=1
-    echo "FAILED $scenario: $(IFS=';'; echo "${problems[*]}")"
+    reasons=$(printf '%s; ' "${problems[@]}")
+    reasons=${reasons%; }
+    echo "FAILED $scenario: $reasons"
+    outcomes="$outcomes$scenario=FAILED "
+    summary+=("  $scenario: FAILED in $took ($reasons)")
   fi
 done
+
+echo
+echo "Summary:"
+printf '%s\n' ${summary[@]+"${summary[@]}"}
 
 echo
 echo "Logs: $RESULTS"
