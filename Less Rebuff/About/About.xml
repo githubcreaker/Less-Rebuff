@@ -25,11 +25,11 @@ By default, each of these mood penalties applies once at most, instead of stacki
 - Someone divorced me.
 - Someone rejected my marriage proposal.
 
-The settings, in Options > Mod options > Less Rebuff, set how many of each event's mood penalty a colonist can have at once, and how many of its opinion penalty about the same person, where 0 turns a penalty off. They set each penalty's strength and duration too, from 10% to 200% of the game's own. Presets set the limits: Vanilla (which also puts every strength and duration back to 100%), Less Rebuff (the default, as the original mod), and Less Rebuff + opinion, where opinion penalties don't stack either. Changes apply at once, in a game in progress too.
+The settings, in Options > Mod options > Less Rebuff, set how many of each event's mood penalty a colonist can have at once, and how many of its opinion penalty about the same person, where 0 turns a penalty off. They set each penalty's strength and duration too, from 10% to 200% of the game's own. Presets set the limits: Vanilla (which also puts every strength and duration back to 100%), Less Rebuff (the default, as the original mod), and Less Rebuff + opinion, where opinion penalties don't stack either. Changes apply at once, in a game in progress too, except that opinion penalties colonists already have keep the strength they started with.
 
 Other mods can add their own romance events to the settings, in XML alone. See the source's README.
 
-This continues Less Rebuff for RimWorld 1.7 with settings. It replaces Dingo's version (Dingo.LessRebuff), so don't run both. It's safe to add to or remove from a game in progress, as its settings aren't kept in your save. Opinion penalties colonists already have keep, in the save, the strength they started with until they wear off.
+This continues Less Rebuff for RimWorld 1.7 with settings. It replaces Dingo's version (Dingo.LessRebuff), so don't run both. It's safe to add to or remove from a game in progress, as its settings aren't kept in your save. After you remove it, opinion penalties colonists already have keep the strength this mod gave them until they wear off.
 
 Source: https://github.com/githubcreaker/Less-Rebuff
 

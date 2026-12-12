@@ -114,19 +114,14 @@ echo "Building the mod and the harness"
 # The harness references the mod's project, so this builds both, and the property reaches both.
 dotnet build "$ROOT/Tests/InGame/Harness" -c Release --disable-build-servers -nologo -v quiet "-p:RimWorldManagedDir=$MANAGED_DIR/"
 
-# Every launch of the game rotates Player.log into Player-prev.log: keep both, and put them back at the end. The run
-# remembers which there were, and deletes a log at the end only if there was none before.
-mkdir -p "$BACKUP" "$RESULTS"
-rm -f "$RESULTS/settings-window.png" "$RESULTS/settings-window-long-texts.png" "$RESULTS/settings-window-addon.png"
+# Every launch of the game rotates Player.log into Player-prev.log: the run keeps both, and puts them back at the end.
+# It remembers which there were, and deletes a log at the end only if there was none before. logs_saved is 1 once the
+# backup is whole: until then the game hasn't run, so cleanup leaves the logs alone and drops any part of the backup.
 saved_logs=()
-for f in Player.log Player-prev.log; do
-  if [ -e "$LOG_DIR/$f" ]; then
-    cp -p "$LOG_DIR/$f" "$BACKUP/$f"
-    saved_logs+=("$f")
-  fi
-done
+logs_saved=0
 
-# Invoked by the EXIT trap below, which shellcheck doesn't see. Releases the locks last.
+# Invoked by the EXIT trap below, which shellcheck doesn't see. Installed before anything it undoes, from the logs'
+# backup on. Releases the locks last.
 # shellcheck disable=SC2329
 cleanup() {
   local status=$? restored=1 parked_back=1 f
@@ -146,12 +141,14 @@ cleanup() {
       status=1
     fi
   fi
-  for f in Player.log Player-prev.log; do
-    case " ${saved_logs[*]-} " in
-      *" $f "*) cp -p "$BACKUP/$f" "$LOG_DIR/$f" || restored=0 ;;
-      *) rm -f "$LOG_DIR/$f" ;;
-    esac
-  done
+  if [ "$logs_saved" = 1 ]; then
+    for f in Player.log Player-prev.log; do
+      case " ${saved_logs[*]-} " in
+        *" $f "*) cp -p "$BACKUP/$f" "$LOG_DIR/$f" || restored=0 ;;
+        *) rm -f "$LOG_DIR/$f" ;;
+      esac
+    done
+  fi
   if [ "$restored" = 1 ]; then
     rm -rf "$BACKUP"
   else
@@ -162,6 +159,16 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
+
+mkdir -p "$BACKUP" "$RESULTS"
+rm -f "$RESULTS/settings-window.png" "$RESULTS/settings-window-long-texts.png" "$RESULTS/settings-window-addon.png"
+for f in Player.log Player-prev.log; do
+  if [ -e "$LOG_DIR/$f" ]; then
+    cp -p "$LOG_DIR/$f" "$BACKUP/$f"
+    saved_logs+=("$f")
+  fi
+done
+logs_saved=1
 
 if [ ${#to_park[@]} -gt 0 ]; then
   mkdir -p "$PARKED"

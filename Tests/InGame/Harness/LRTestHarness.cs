@@ -1025,7 +1025,7 @@ namespace LRTest
                 int loads = scenario == "addon-language" ? 2 : 1;
                 string[][] expected =
                 {
-                    new[] { "BrokeUpWithMeMood", "BrokeUp sets its limit", "LRTest_Copycat leaves it alone" },
+                    new[] { "BrokeUpWithMeMood", "BrokeUp sets its limit, strength and duration", "LRTest_Copycat leaves it alone" },
                     new[] { "LRTest_Copycat", "LRTest_Missing" },
                     new[] { "LRTest_Copycat", "defaultOpinionLimit", "-5" },
                     new[] { "LRTest_NotMemory", "Naked", "memory" },
@@ -2410,6 +2410,10 @@ namespace LRTest
             ThoughtDef[] now = RomanceThoughts.All.Where(t => t.MoodDef != null).Select(t => t.MoodDef).ToArray();
             Check(LRLanguageSwitch.DefsAtMenu != null && now.Length > 0 && now.All(def => !LRLanguageSwitch.DefsAtMenu.Contains(def)),
                 "the change of language made the game load new thoughts");
+            List<(bool Current, string Detail)> loads = HotReloadProbe.LoadEnds;
+            Check(loads.Count == 2 && loads[1].Current,
+                "as the change of language's load ended, before the mod applied its settings, the events it gave held the thoughts the game had just loaded, not the last load's",
+                string.Join("; ", loads.Select((l, i) => "load " + (i + 1) + ": " + l.Detail)));
             ModContentPack kept = LoadedModManager.GetMod<LessRebuffMod>().Content;
             ModContentPack running = LoadedModManager.RunningModsListForReading.FirstOrDefault(m => m.PackageId == "githubcreaker.lessrebuff");
             Check(running != null && running != kept,
@@ -2866,13 +2870,21 @@ namespace LRTest
     }
 
     /// <summary>
-    /// For -lrtest=addon: a def extension that the test add-on gives the root ThingCategoryDef, whose resolver the game runs
-    /// before any other def's in a load, Less Rebuff's own included. Armed by LRTestComponent.StartHotReload, it applies
-    /// the settings it is given in the hot reload that follows, and records what it saw: LRTestComponent.HotReloadChecks
-    /// checks them.
+    /// For the add-on scenarios: a def extension that the test add-on gives the root ThingCategoryDef, whose resolver the
+    /// game runs before any other def's in a load, Less Rebuff's own included. In every load, it looks at Less Rebuff's
+    /// events once the load is done, before Less Rebuff's own work after it (see <see cref="LoadEnds"/>). For -lrtest=addon,
+    /// armed by LRTestComponent.StartHotReload, it also applies the settings it is given in the hot reload that follows,
+    /// and records what it saw: LRTestComponent.HotReloadChecks checks them.
     /// </summary>
     public class HotReloadProbe : DefModExtension
     {
+        /// <summary>
+        /// For each load, startup's first: whether the events that Less Rebuff gave as the load ended, before it applied
+        /// its settings, held the thoughts the game had just loaded, as another mod's code run then would see them, and
+        /// what they held. LRTestComponent.AddOnLanguageChecks checks the one after a change of language.
+        /// </summary>
+        public static List<(bool Current, string Detail)> LoadEnds { get; } = new List<(bool, string)>();
+
         /// <summary>The Rebuffed event's mood strength and duration in those settings.</summary>
         public const int MoodStrength = 40, MoodDuration = 50;
 
@@ -2890,6 +2902,9 @@ namespace LRTest
         public override void ResolveReferences(Def parentDef)
         {
             base.ResolveReferences(parentDef);
+            // Once the load is done, with the game loaded, and before Less Rebuff's own work after it, which comes from a
+            // callback that its def's resolver, after this one, queues behind this.
+            LongEventHandler.ExecuteWhenFinished(() => LoadEnds.Add(EventsCurrent()));
             LessRebuffSettings settings = Armed;
             if (settings == null)
             {
@@ -2903,6 +2918,16 @@ namespace LRTest
             RomanceThoughts.Apply(settings);
             DaysAfter = mood.durationDays;
             Ran = true;
+        }
+
+        // Whether Less Rebuff's events hold the thoughts the game has now: for a side the event sets, the one it names,
+        // or none if the game has none.
+        private static (bool, string) EventsCurrent()
+        {
+            static ThoughtDef Live(string name) => name == null ? null : DefDatabase<ThoughtDef>.GetNamedSilentFail(name);
+            IReadOnlyList<RomanceThought> events = RomanceThoughts.All;
+            string[] old = events.Where(t => t.MoodDef != Live(t.moodDefName) || t.OpinionDef != Live(t.opinionDefName)).Select(t => t.key).ToArray();
+            return (events.Count > 0 && old.Length == 0, events.Count + " events" + (old.Length == 0 ? "" : ", with old thoughts: " + string.Join(", ", old)));
         }
     }
 

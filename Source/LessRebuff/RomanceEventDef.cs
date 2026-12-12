@@ -3,9 +3,9 @@ using Verse;
 namespace LessRebuff
 {
     /// <summary>
-    /// A romance event on the settings page: the thoughts a colonist gets from it, whose limits the page sets. Less Rebuff
-    /// declares its own six in 1.7/Defs/RomanceEventDefs.xml; another mod can declare more, or change or remove these with
-    /// a patch. See "For mod authors" in the README.
+    /// A romance event on the settings page: the thoughts a colonist gets from it, whose limits, strengths and durations
+    /// the page sets. Less Rebuff declares its own six in 1.7/Defs/RomanceEventDefs.xml; another mod can declare more, or
+    /// change or remove these with a patch. See "For mod authors" in the README.
     /// </summary>
     /// <remarks>
     /// The <c>defName</c> names the event's limits, strengths and durations in the settings file, so it must stay the

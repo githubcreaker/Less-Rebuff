@@ -105,7 +105,7 @@ Each of these logs a warning starting with `[Less Rebuff]`, once each time the g
 
 - **Only memories.** The game reads both limits when a colonist gains a memory, so an event leaves a thought that isn't one alone. Some situational thoughts use `stackLimit` their own way.
 - **Social opinion thoughts.** An event leaves an opinion thought that isn't social alone. Such a thought gives no opinion, and the per-person limit applies to any memory about someone, so it would cap the thought's mood penalties about each person instead, and at 0 turn them off.
-- **One event per limit.** If two events name the same mood thought, or the same opinion thought, the first on the page sets its limit and strength, and the other leaves it alone.
+- **One event per limit.** If two events name the same mood thought, or the same opinion thought, the first on the page sets its limit, strength and duration, and the other leaves it alone.
 - **Missing thoughts.** A thought the game doesn't have, as when the mod that adds it isn't loaded, shows as "not in this game".
 - **Events with nothing to set.** An event with no thought left to set is left off the page.
 - **Defaults below -1.** They follow the game.
@@ -118,7 +118,7 @@ A change of language in the options reloads every def, events included. Dev mode
 
 ### From C\#
 
-`RomanceThoughts.All` lists the events in the page's order, and `RomanceThoughts.Named(defName)` finds one; `LessRebuffMod.Settings.MoodLimit(event)` and `OpinionLimit(event)` give its limits in effect, and `MoodStrength`, `OpinionStrength`, `MoodDuration` and `OpinionDuration` the percentages set for it. A thought lasts as long for every penalty it gives, so where one gives two penalties on the page, only the first one's duration applies. The event's `SetsMoodDuration` and `SetsOpinionDuration` say whether its penalty sets its thought's duration, and the settings' `MoodDurationInEffect(event)` and `OpinionDurationInEffect(event)` give the duration in effect. `RomanceThoughts.Apply(settings)` gives the thoughts the settings' values. Called before the game has loaded its defs, as from your mod's constructor, or while it loads them, from when it reads Less Rebuff's own def, before those of the mods that load after it, until Less Rebuff has recorded the game's values for that load, it waits and gives them then, in place of the player's, until settings are applied again, as when the player changes them or the game loads its defs again; the last settings given that way are the ones given. The game's next load of its defs makes new ones, so look an event up again rather than keep it.
+`RomanceThoughts.All` lists the events in the page's order, and `RomanceThoughts.Named(defName)` finds one; `LessRebuffMod.Settings.MoodLimit(event)` and `OpinionLimit(event)` give its limits in effect, and `MoodStrength`, `OpinionStrength`, `MoodDuration` and `OpinionDuration` the percentages set for it. A thought lasts as long for every penalty it gives, so where one gives two penalties on the page, only the first one's duration applies. The event's `SetsMoodDuration` and `SetsOpinionDuration` say whether its penalty sets its thought's duration, and the settings' `MoodDurationInEffect(event)` and `OpinionDurationInEffect(event)` give the duration in effect. `RomanceThoughts.Apply(settings)` gives the thoughts the settings' values. Called before the game has loaded its defs, as from your mod's constructor, or while it loads them, from when it reads Less Rebuff's own def, before those of the mods that load after it, until Less Rebuff has recorded the game's values for that load, it waits and gives them then, in place of the player's, until settings are applied again, as when the player changes them or the game loads its defs again; the last settings given that way are the ones given. The game's next load of its defs makes new ones, so look an event up again rather than keep it. While a change of language loads new defs, `All` is empty, and once they are loaded it lists the new events, also before Less Rebuff has applied its settings.
 
 ## Building
 
@@ -148,7 +148,7 @@ The copy mirrors the `Less Rebuff` folder, so a file in the copy that isn't in t
 
 ## Tests
 
-`Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7, unattended, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, the settings page, clicked as a player would, saving and loading the settings, changes of language, and another mod's events, through turning that mod off and on again, and a change of language with it loaded. See [Tests/InGame/README.md](Tests/InGame/README.md).
+`Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7, unattended, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, each penalty's strength and duration, the settings page, clicked as a player would, saving and loading the settings, changes of language, dev mode's hot reload, and another mod's events, through turning that mod off and on again, and a change of language with it loaded. See [Tests/InGame/README.md](Tests/InGame/README.md).
 
 ## Checking the docs
 

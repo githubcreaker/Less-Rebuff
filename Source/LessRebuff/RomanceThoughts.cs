@@ -198,9 +198,10 @@ namespace LessRebuff
 
         /// <summary>
         /// The events, in the order of the settings page: this mod's own, then other mods', in the order the game loaded
-        /// them. Empty until the game has loaded its defs, and made again each time it does, so look an event up by its
-        /// key with <see cref="Named"/> rather than keep it or its index. A read-only wrapper, so a cast doesn't give back
-        /// a list that could be changed.
+        /// them. Empty until the game has loaded its defs, and again while it loads new ones, as after a change of
+        /// language, and made from the new ones once it has; a hot reload keeps the defs, and the events. So look an event
+        /// up by its key with <see cref="Named"/> rather than keep it or its index. A read-only wrapper, so a cast doesn't
+        /// give back a list that could be changed.
         /// </summary>
         public static IReadOnlyList<RomanceThought> All
         {
@@ -230,14 +231,20 @@ namespace LessRebuff
         private static LessRebuffSettings deferred;
 
         /// <summary>
-        /// Makes the events from the game's <see cref="RomanceEventDef"/>s, finds their thoughts and records their limits
-        /// as they are, before this mod changes them. Does nothing until the game has finished loading its defs, so a call
-        /// made earlier can't leave the mod without them; then runs once per load (see <see cref="OnDefsLoaded"/>), and
-        /// again once it is done, as another mod's startup code can call it before then.
+        /// Makes the events from the game's <see cref="RomanceEventDef"/>s, finds their thoughts and records their limits,
+        /// effects and durations as they are, before this mod changes them. Until the game has finished loading its defs,
+        /// and while it loads new ones, it leaves the mod with no events, so a call then can't leave it without the new
+        /// ones, or with the old ones; then runs once per load (see <see cref="OnDefsLoaded"/>), and again once it is
+        /// done, as another mod's startup code can call it before then.
         /// </summary>
         public static void FindDefs()
         {
-            if (defsFound || !PlayDataLoader.Loaded)
+            if (!PlayDataLoader.Loaded)
+            {
+                Forget();
+                return;
+            }
+            if (defsFound)
             {
                 return;
             }
@@ -295,6 +302,15 @@ namespace LessRebuff
             }
         }
 
+        // Drops the events: before the first load, and in each load that replaces every def, as after a change of
+        // language, as theirs are the defs the game has dropped. FindDefs makes them again once the load is done.
+        private static void Forget()
+        {
+            defsFound = false;
+            all.Clear();
+            byKey.Clear();
+        }
+
         // The penalty that sets a thought's duration: the first on the page that the thought gives, which is this one if no
         // earlier one does; this one where the game has no such thought.
         private static (RomanceThought, bool) DurationSetter(Dictionary<ThoughtDef, (RomanceThought, bool)> setters, ThoughtDef def, (RomanceThought, bool) penalty)
@@ -308,7 +324,7 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// The thought an event names, if the event is to set its limit: then it is in <paramref name="owners"/>, and
+        /// The thought an event names, if the event is to set its limit, strength and duration: then it is in <paramref name="owners"/>, and
         /// in <paramref name="found"/> if the game has it. Null, with a warning, if it isn't a memory, if it is to be an
         /// opinion thought and isn't social, or if an earlier event sets it; and the name, with a warning, if the game
         /// doesn't have it, so the page can say so.
@@ -343,7 +359,7 @@ namespace LessRebuff
             if (owners.TryGetValue(thought, out RomanceEventDef owner))
             {
                 Warn("The romance events " + owner.defName + " and " + def.defName + " both name " + name + " as their " + kind + " thought: "
-                    + owner.defName + " sets its limit, and " + def.defName + " leaves it alone.");
+                    + owner.defName + " sets its limit, strength and duration, and " + def.defName + " leaves it alone.");
                 return null;
             }
             owners.Add(thought, def);
@@ -377,12 +393,22 @@ namespace LessRebuff
         /// throughout a hot reload, which gives the thoughts their values from the XML again before it resolves any def, so
         /// waiting for <see cref="QueueOnDefsLoaded"/> would be too late: settings applied in between, as from another
         /// mod's def, would be recorded as the game's own values, and applied to them again.
+        /// A load that replaces every def, at startup or after a change of language, also drops the events made from the
+        /// last load's, which a call before the mod's own work after the load would otherwise still get (see
+        /// <see cref="FindDefs"/>). A hot reload keeps the defs, and the events.
         /// </summary>
-        internal static void OnDefRead() => applyPending = true;
+        internal static void OnDefRead()
+        {
+            applyPending = true;
+            if (!PlayDataLoader.Loaded)
+            {
+                Forget();
+            }
+        }
 
         /// <summary>
         /// Called by <see cref="LessRebuffDef"/> each time the game resolves its defs, while it loads them: at startup,
-        /// and on a change of language or a hot reload, which give every thought its limits from the XML again (see
+        /// and on a change of language or a hot reload, which give every thought its values from the XML again (see
         /// <see cref="LessRebuffDef"/>). Has <see cref="OnDefsLoaded"/> run once the load, and what other mods do right
         /// after it, are done.
         /// </summary>
