@@ -1,4 +1,5 @@
 """Run Vale over this repository: the Markdown docs, the prose in the XML, and the comments in the C# code.
+Also find curly quotes in any text file.
 
 Usage, from the repository root (Python 3, no packages):
 
@@ -6,9 +7,9 @@ Usage, from the repository root (Python 3, no packages):
 
 From a subfolder, give the script's path instead (python3 ../../.vale/lint.py); file names are relative to the
 current folder. With no files it checks every Markdown, XML and C# file in the repository, committed or not, except
-those git ignores. It prints one alert per line,
+those git ignores, and scans every text file for curly quotes. It prints one alert per line,
 file:line:column: level: rule: message, with paths relative to the current folder, and exits 1 when any alert is
-an error (spelling or a term's case), 2 when a file is missing or Vale fails.
+an error (spelling, a term's case or a curly quote), 2 when a file is missing or Vale fails.
 
 Markdown and XML go to Vale as they are (.vale.ini says how). C# doesn't: Vale reads doc comments badly. After a
 tag such as <paramref name="pawn"/> the rest of the line goes unchecked, and the text inside <param> and <returns>
@@ -16,6 +17,11 @@ is skipped. So each C# file's comments are copied into a Markdown file, on the s
 into code spans (<paramref name="pawn"/> becomes `pawn`, <c>x</c> becomes `x`) and code and strings left out.
 Those copies are linted with .vale.ini's Markdown rules, and the alerts are reported at the C# file's own lines
 and columns.
+
+Vale reads only prose, so its StraightQuotes rule can't see a curly quote (U+2018, U+2019, U+201C or U+201D) in code,
+a string, a script or an XML comment. The script scans each file for them itself, every text file in the repository
+when no files are given, and reports each one Vale didn't as an error of the same rule. Files that aren't UTF-8 text,
+such as the mod's DLL, are skipped.
 """
 
 import json
@@ -45,6 +51,10 @@ CODE_OPEN, CODE_CLOSE = re.compile(r"<c>"), re.compile(r"</c>")
 OTHER_TAG = re.compile(r"</?[A-Za-z][^>]*>")
 ENTITY = re.compile(r"&(lt|gt|amp|quot|apos);")
 ENTITY_TEXT = {"lt": "<", "gt": ">", "amp": "&", "quot": '"', "apos": "'"}
+
+# Curly quotes, written as escapes so that this file has none, and the rule that reports them.
+CURLY_QUOTE = re.compile("[\u2018\u2019\u201c\u201d]")
+QUOTE_CHECK = "LessRebuff.StraightQuotes"
 
 
 def padded(text, length):
@@ -216,10 +226,11 @@ def run_vale(paths):
     return json.loads(done.stdout)
 
 
-def repository_files(root=ROOT):
-    """Every Markdown, XML and C# file in the repository at root, relative to it: tracked ones and new ones not yet
-    added, so that a new file is checked before it is committed. Leaves out what git ignores (build output such as
-    obj/) and tracked files deleted from the working tree."""
+def repository_files(root=ROOT, patterns=("*.md", "*.xml", "*.cs")):
+    """Every file in the repository at root that matches the patterns (by default Markdown, XML and C#; none means
+    every file), relative to it: tracked ones and new ones not yet added, so that a new file is checked before it is
+    committed. Leaves out what git ignores (build output such as obj/) and tracked files deleted from the working
+    tree."""
     listed = subprocess.run(
         [
             "git",
@@ -229,9 +240,7 @@ def repository_files(root=ROOT):
             "--others",
             "--exclude-standard",
             "--",
-            "*.md",
-            "*.xml",
-            "*.cs",
+            *patterns,
         ],
         capture_output=True,
         text=True,
@@ -239,6 +248,28 @@ def repository_files(root=ROOT):
         cwd=root,
     ).stdout.split("\0")
     return sorted({f for f in listed if f and os.path.isfile(os.path.join(root, f))})
+
+
+def quote_alerts(paths):
+    """Each curly quote in the files, as an error, wherever it is. Skips a file that isn't UTF-8 text."""
+    alerts = []
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                text = f.read()
+        except UnicodeDecodeError:
+            continue
+        if "\0" in text:
+            continue
+        for number, line in enumerate(text.split("\n"), 1):
+            for m in CURLY_QUOTE.finditer(line):
+                message = (
+                    f"Use a straight quote or apostrophe instead of '{m.group(0)}'."
+                )
+                alerts.append(
+                    (path, number, m.start() + 1, "error", QUOTE_CHECK, message)
+                )
+    return alerts
 
 
 def main(args):
@@ -250,10 +281,12 @@ def main(args):
     files = [os.path.relpath(os.path.realpath(a), ROOT) for a in args]
     caller = os.path.realpath(os.getcwd())
     os.chdir(ROOT)
+    scanned = files or repository_files(patterns=())
     if not files:
         files = repository_files()
+    prose = [f for f in files if f.endswith((".md", ".xml"))]
     alerts = []  # (file, line, column, level, check, message)
-    for path, found in run_vale([f for f in files if not f.endswith(".cs")]).items():
+    for path, found in run_vale(prose).items():
         for a in found:
             alerts.append(
                 (path, a["Line"], a["Span"][0], a["Severity"], a["Check"], a["Message"])
@@ -280,6 +313,8 @@ def main(args):
                 alerts.append(
                     (path, a["Line"], column, a["Severity"], a["Check"], a["Message"])
                 )
+    reported = {(a[0], a[1], a[2]) for a in alerts if a[4] == QUOTE_CHECK}
+    alerts += [a for a in quote_alerts(scanned) if (a[0], a[1], a[2]) not in reported]
     for path, line, column, level, check, message in sorted(alerts):
         shown = os.path.relpath(os.path.join(ROOT, path), caller)
         print(f"{shown}:{line}:{column}: {level}: {check}: {message}")

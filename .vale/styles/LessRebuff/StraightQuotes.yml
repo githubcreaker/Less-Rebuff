@@ -1,7 +1,9 @@
-# The docs and comments use straight quotes and apostrophes throughout.
+# Quotes and apostrophes are straight throughout, in the docs, the mod's texts and the comments. An error, so one
+# fails the lint. The pattern is written as escapes so that this file has none, as .vale/lint.py also scans every text
+# file for them, code and XML comments included, which Vale doesn't read.
 extends: existence
 message: "Use a straight quote or apostrophe instead of '%s'."
-level: warning
+level: error
 nonword: true
 tokens:
-  - '[‘’“”]'
+  - '[\x{2018}\x{2019}\x{201C}\x{201D}]'
