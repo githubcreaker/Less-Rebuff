@@ -2522,7 +2522,7 @@ namespace LRTest
 
             string snubbedTip = SettingsWindow.EventTip(snubbed);
             Check(jilted.Label == "Jilted (test)" && jilted.Description == "A test event from Less Rebuff's test add-on." && snubbed.Description == null
-                && snubbedTip.StartsWith("Mood, as in the game: ", StringComparison.Ordinal),
+                && snubbedTip.Split('\n')[0].Quotes(snubbedMood.stages[0].label.Replace("{0}", "...")),
                 "an add-on event's name and description come from its def's label and description; with no description, the tooltip starts with its thought",
                 jilted.Label + " / " + jilted.Description + " / " + snubbedTip);
             Check(jilted.MoodDef == jiltedMood && jilted.OpinionDef == jiltedOpinion && jilted.VanillaMoodLimit == 5 && jilted.VanillaOpinionLimit == 4
