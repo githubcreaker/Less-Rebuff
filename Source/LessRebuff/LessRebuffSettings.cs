@@ -8,8 +8,8 @@ using Verse;
 namespace LessRebuff
 {
     /// <summary>
-    /// How many of each romance penalty a colonist can have at once, by event (<see cref="RomanceThought"/>). Kept in
-    /// RimWorld's Config folder, not in saves.
+    /// How many of each romance penalty a colonist can have at once, how strong it is and how long it lasts, by event
+    /// (<see cref="RomanceThought"/>). Kept in RimWorld's Config folder, not in saves.
     /// </summary>
     public class LessRebuffSettings : ModSettings
     {
@@ -96,10 +96,97 @@ namespace LessRebuff
 
         private static bool IsStored(int limit) => limit == Vanilla || limit >= Lowest;
 
+        /// <summary>A strength or duration as in the game: 100% of its own value.</summary>
+        public const int DefaultPercent = 100;
+
+        /// <summary>The lowest strength or duration, as a percentage of the game's own value.</summary>
+        public const int LowestPercent = 10;
+
+        /// <summary>The highest strength or duration, as a percentage of the game's own value.</summary>
+        public const int HighestPercent = 200;
+
+        /// <summary>The step of the settings page's buttons for strength and duration.</summary>
+        public const int PercentStep = 10;
+
+        // The strengths and durations that aren't 100%, by event key, as the limits are: from LowestPercent to
+        // HighestPercent, between the page's steps too, as a hand-edited file can give.
+        private readonly Dictionary<string, int> moodStrengths = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> opinionStrengths = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> moodDurations = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> opinionDurations = new Dictionary<string, int>();
+
+        /// <summary>
+        /// How strong the event's mood penalty is, as a percentage of the game's own: of the mood effect of each stage of
+        /// its thought.
+        /// </summary>
+        public int MoodStrength(RomanceThought t) => Percent(moodStrengths, t);
+
+        /// <summary>How strong the event's opinion penalty is, as a percentage of the game's own opinion offset.</summary>
+        public int OpinionStrength(RomanceThought t) => Percent(opinionStrengths, t);
+
+        /// <summary>How long the event's mood penalty lasts, as a percentage of the game's own duration.</summary>
+        public int MoodDuration(RomanceThought t) => Percent(moodDurations, t);
+
+        /// <summary>How long the event's opinion penalty lasts, as a percentage of the game's own duration.</summary>
+        public int OpinionDuration(RomanceThought t) => Percent(opinionDurations, t);
+
+        /// <summary>
+        /// Sets how strong the event's mood penalty is: <see cref="LowestPercent"/> to <see cref="HighestPercent"/> is kept,
+        /// between the page's steps too, and any other value gives <see cref="DefaultPercent"/>, as it does when the
+        /// settings are loaded.
+        /// </summary>
+        public void SetMoodStrength(RomanceThought t, int percent) => StorePercent(moodStrengths, t, percent);
+
+        /// <summary>Sets how strong the event's opinion penalty is, as <see cref="SetMoodStrength"/> does.</summary>
+        public void SetOpinionStrength(RomanceThought t, int percent) => StorePercent(opinionStrengths, t, percent);
+
+        /// <summary>Sets how long the event's mood penalty lasts, as <see cref="SetMoodStrength"/> does.</summary>
+        public void SetMoodDuration(RomanceThought t, int percent) => StorePercent(moodDurations, t, percent);
+
+        /// <summary>Sets how long the event's opinion penalty lasts, as <see cref="SetMoodStrength"/> does.</summary>
+        public void SetOpinionDuration(RomanceThought t, int percent) => StorePercent(opinionDurations, t, percent);
+
+        private static int Percent(Dictionary<string, int> percents, RomanceThought t)
+        {
+            ArgumentNullException.ThrowIfNull(t);
+            return percents.GetValueOrDefault(t.key, DefaultPercent);
+        }
+
+        // Keeps a percentage only where it isn't 100%. One out of range gives 100% too.
+        private static void StorePercent(Dictionary<string, int> percents, RomanceThought t, int percent)
+        {
+            ArgumentNullException.ThrowIfNull(t);
+            if (IsStoredPercent(percent))
+            {
+                percents[t.key] = percent;
+            }
+            else
+            {
+                percents.Remove(t.key);
+            }
+        }
+
+        private static bool IsStoredPercent(int percent) => percent != DefaultPercent && percent >= LowestPercent && percent <= HighestPercent;
+
+        /// <summary>
+        /// The strength or duration one step down (<paramref name="direction"/> below 0) or up from <paramref name="percent"/>
+        /// on the settings page: to the next multiple of <see cref="PercentStep"/> that way, from <see cref="LowestPercent"/>
+        /// to <see cref="HighestPercent"/>; or <paramref name="percent"/> itself if there is no step that way.
+        /// </summary>
+        public static int StepPercent(int percent, int direction)
+        {
+            if (direction < 0)
+            {
+                return percent > LowestPercent ? Math.Clamp((percent - 1) / PercentStep * PercentStep, LowestPercent, HighestPercent) : percent;
+            }
+            return percent < HighestPercent ? Math.Clamp((percent / PercentStep + 1) * PercentStep, LowestPercent, HighestPercent) : percent;
+        }
+
         /// <summary>
         /// Sets the limits of every event in the game to the preset's. Vanilla, and Less Rebuff's opinion limits, follow
         /// the game; every 1 is kept as 1, even where the game's own limit is 1 now, so a later game version or another
-        /// mod can't change it. The limits of an event that isn't in the game now are left as they are.
+        /// mod can't change it. Vanilla also sets every strength and duration to 100%, and the other presets leave them as
+        /// they are. The settings of an event that isn't in the game now are left as they are.
         /// </summary>
         public void ApplyPreset(Preset preset)
         {
@@ -107,6 +194,13 @@ namespace LessRebuff
             {
                 Store(moodLimits, t.key, preset == Preset.Vanilla ? Vanilla : 1, t.DefaultMoodLimit);
                 Store(opinionLimits, t.key, preset == Preset.LessRebuffOpinion ? 1 : Vanilla, t.DefaultOpinionLimit);
+                if (preset == Preset.Vanilla)
+                {
+                    moodStrengths.Remove(t.key);
+                    opinionStrengths.Remove(t.key);
+                    moodDurations.Remove(t.key);
+                    opinionDurations.Remove(t.key);
+                }
             }
         }
 
@@ -142,7 +236,10 @@ namespace LessRebuff
             return vanilla < 0 ? vanilla : limit;
         }
 
-        /// <summary>The preset whose limits are all in effect now, or null if the settings match none.</summary>
+        /// <summary>
+        /// The preset whose limits are all in effect now, with, for Vanilla, every strength and duration at 100%; or null if
+        /// the settings match none.
+        /// </summary>
         public Preset? CurrentPreset()
         {
             IReadOnlyList<RomanceThought> events = RomanceThoughts.All;
@@ -153,7 +250,8 @@ namespace LessRebuff
                 {
                     int mood = preset == Preset.Vanilla ? t.VanillaMoodLimit : 1;
                     int opinion = preset == Preset.LessRebuffOpinion ? 1 : t.VanillaOpinionLimit;
-                    if ((t.MoodDef != null && MoodLimit(t) != mood) || (t.OpinionDef != null && OpinionLimit(t) != opinion))
+                    if ((t.MoodDef != null && MoodLimit(t) != mood) || (t.OpinionDef != null && OpinionLimit(t) != opinion)
+                        || (preset == Preset.Vanilla && !ValuesAsInGame(t)))
                     {
                         matches = false;
                         break;
@@ -167,55 +265,74 @@ namespace LessRebuff
             return null;
         }
 
+        // Whether each of the event's strengths and durations that does something is 100%: a side's if the game has its
+        // thought, and a duration if the event sets it (see RomanceThought.SetsMoodDuration).
+        private bool ValuesAsInGame(RomanceThought t) =>
+            (t.MoodDef == null || (MoodStrength(t) == DefaultPercent && (!t.SetsMoodDuration || MoodDuration(t) == DefaultPercent)))
+            && (t.OpinionDef == null || (OpinionStrength(t) == DefaultPercent && (!t.SetsOpinionDuration || OpinionDuration(t) == DefaultPercent)));
+
         /// <summary>
-        /// Writes each stored limit as mood_{key} or opinion_{key}: the game's events' in their order, then any others'.
-        /// Loads every such limit in the file, whatever events the game has, as it loads the settings before its defs.
+        /// Writes each stored value as mood_{key}, moodStrength_{key}, moodDuration_{key}, then opinion_{key} and so on: the
+        /// game's events' in their order, then any others'. Loads every such value in the file, whatever events the game
+        /// has, as it loads the settings before its defs.
         /// </summary>
         public override void ExposeData()
         {
             base.ExposeData();
+            (string prefix, Dictionary<string, int> values, Func<int, bool> stored)[] stores =
+            {
+                ("mood_", moodLimits, IsStored), ("moodStrength_", moodStrengths, IsStoredPercent), ("moodDuration_", moodDurations, IsStoredPercent),
+                ("opinion_", opinionLimits, IsStored), ("opinionStrength_", opinionStrengths, IsStoredPercent), ("opinionDuration_", opinionDurations, IsStoredPercent)
+            };
             if (Scribe.mode == LoadSaveMode.Saving)
             {
                 List<string> keys = RomanceThoughts.All.Select(t => t.key).ToList();
-                keys.AddRange(moodLimits.Keys.Concat(opinionLimits.Keys).Except(keys).Distinct().OrderBy(k => k, StringComparer.Ordinal));
+                keys.AddRange(stores.SelectMany(s => s.values.Keys).Except(keys).Distinct().OrderBy(k => k, StringComparer.Ordinal));
                 foreach (string key in keys)
                 {
-                    Write(moodLimits, MoodPrefix, key);
-                    Write(opinionLimits, OpinionPrefix, key);
+                    foreach ((string prefix, Dictionary<string, int> values, _) in stores)
+                    {
+                        Write(values, prefix, key);
+                    }
                 }
             }
             else if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
-                moodLimits.Clear();
-                opinionLimits.Clear();
+                foreach ((_, Dictionary<string, int> values, _) in stores)
+                {
+                    values.Clear();
+                }
                 foreach (XmlNode node in Scribe.loader.curXmlParent.ChildNodes)
                 {
-                    // The page stores only Vanilla or 0 and up. Any other value comes from a hand-edited file, where a
-                    // negative one would mean no limit, which the page offers only when it is the game's own (stored as
-                    // Vanilla): such a limit is left out, so it gives the default, as a missing one does, not 0, which
-                    // turns the penalty off.
-                    if (node is XmlElement && int.TryParse(node.InnerText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int limit) && IsStored(limit))
+                    // The page stores only limits of Vanilla or 0 and up, and percentages other than 100 in range. Any other
+                    // value comes from a hand-edited file and is left out, so it gives the default, as a missing one does. A
+                    // negative limit there would mean no limit, which the page offers only when it is the game's own (stored
+                    // as Vanilla): loaded as 0, it would turn the penalty off. No name starts with two prefixes: `mood_`
+                    // doesn't start `moodStrength_`, nor the other way round.
+                    if (node is not XmlElement || !int.TryParse(node.InnerText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
                     {
-                        if (node.Name.StartsWith(MoodPrefix, StringComparison.Ordinal))
+                        continue;
+                    }
+                    foreach ((string prefix, Dictionary<string, int> values, Func<int, bool> stored) in stores)
+                    {
+                        if (node.Name.StartsWith(prefix, StringComparison.Ordinal))
                         {
-                            moodLimits[node.Name.Substring(MoodPrefix.Length)] = limit;
-                        }
-                        else if (node.Name.StartsWith(OpinionPrefix, StringComparison.Ordinal))
-                        {
-                            opinionLimits[node.Name.Substring(OpinionPrefix.Length)] = limit;
+                            if (stored(value))
+                            {
+                                values[node.Name.Substring(prefix.Length)] = value;
+                            }
+                            break;
                         }
                     }
                 }
             }
         }
 
-        private const string MoodPrefix = "mood_", OpinionPrefix = "opinion_";
-
-        private static void Write(Dictionary<string, int> limits, string prefix, string key)
+        private static void Write(Dictionary<string, int> values, string prefix, string key)
         {
-            if (limits.TryGetValue(key, out int limit))
+            if (values.TryGetValue(key, out int value))
             {
-                Scribe_Values.Look(ref limit, prefix + key, forceSave: true);
+                Scribe_Values.Look(ref value, prefix + key, forceSave: true);
             }
         }
     }

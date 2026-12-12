@@ -33,9 +33,9 @@ namespace LessRebuff
     /// The mod's own def, in 1.7/Defs/LessRebuff.xml. It holds nothing: it is there because the game resolves every def
     /// each time it loads them. That is at startup, and again, without restarting, when the player changes language in
     /// the options, which clears every def and loads new ones, or uses dev mode's hot reload, which reads every def again
-    /// into the one already loaded. Either way these thoughts get their limits from the XML again, and the game doesn't
+    /// into the one already loaded. Either way these thoughts get their values from the XML again, and the game doesn't
     /// run startup code (<see cref="StaticConstructorOnStartup"/>) a second time. So this is where the mod learns of each
-    /// load, without needing Harmony, and has its limits applied once the load is done.
+    /// load, without needing Harmony, and has its settings applied once the load is done.
     /// </summary>
     public class LessRebuffDef : Def
     {

@@ -31,6 +31,14 @@
     <defaultOpinionLimit>-5</defaultOpinionLimit>
   </LessRebuff.RomanceEventDef>
 
+  <!-- One thought for both sides, in two stages: see LRTest_Spurned in ThoughtDefs.xml. -->
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+    <defName>LRTest_Spurned</defName>
+    <label>spurned (test)</label>
+    <moodThought>LRTest_Spurned</moodThought>
+    <opinionThought>LRTest_Spurned</opinionThought>
+  </LessRebuff.RomanceEventDef>
+
   <!-- Naked is a situational thought, not a memory, so this event has no thought left to set and is left out. Its
        default of 0 would show if the mod set Naked's limit anyway. -->
   <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">

@@ -15,33 +15,45 @@ This continues [Less Rebuff](https://github.com/DingoDjango/Less-Rebuff) by KapT
 
 ## Settings
 
-Options > Mod options > Less Rebuff shows one row per event above, and per event another mod adds (see [For mod authors](#for-mod-authors)), with two limits:
+Options > Mod options > Less Rebuff shows each event above, and each event another mod adds (see [For mod authors](#for-mod-authors)), with a row for its mood penalty and one for its opinion penalty. Each row has three settings:
 
-- **Mood: most at once**: how many of the event's mood penalty a colonist can have at once, from anyone.
-- **Opinion: most per person**: how many of the event's opinion penalty a colonist can have about the same person.
+- **Most at once**: how many of the penalty a colonist can have at once: for mood, from anyone; for opinion, about the same person.
+- **Strength**: how strong the penalty is, from 10% to 200% of the game's own, in steps of 10%.
+- **Duration**: how long the penalty lasts, from 10% to 200% of the game's own, in steps of 10%.
 
-Each limit goes from 0, which turns the penalty off, to 10, or to the game's own limit if that is higher. For the first two events, the opinion penalties also hold back repeated romance attempts: a colonist tries to romance someone only while each has an opinion of at least 5 of the other. With those opinion limits at 0, only the colonists' other opinions do. The "Someone failed to romance me" mood penalty comes only when the colonist's opinion of that person, counting this attempt's opinion penalty, is 0 or lower, so with that opinion penalty off, it comes less often.
+Each limit goes from 0, which turns the penalty off, to 10, or to the game's own limit if that is higher. While a limit is 0, its row's strength and duration do nothing, and are dimmed. For the first two events, the opinion penalties also hold back repeated romance attempts: a colonist tries to romance someone only while each has an opinion of at least 5 of the other. With those opinion limits at 0, only the colonists' other opinions do. The "Someone failed to romance me" mood penalty comes only when the colonist's opinion of that person, counting this attempt's opinion penalty, is 0 or lower, so with that opinion penalty off, it comes less often.
 
-Each limit shows the game's own value beside it, and each event name's tooltip lists the event's mood and opinion effects as the game defines them. A name or header too long for its space, as a translation might have, is cut short with "...", and its tooltip starts with it in full. If the rows don't all fit, they scroll. Three presets set every limit:
+A value is white where it differs from the game's own, and gray where it is the same. Its tooltip gives the game's own value, and for a strength or duration, the penalty or days it gives, such as "-2.5 mood, where the game has -5". Each event name's tooltip lists the event's mood and opinion effects as the game defines them. A name or header too long for its space, as a translation might have, is cut short with "...", and its tooltip starts with it in full. If the rows don't all fit, they scroll. Three presets set every limit, and Vanilla also every strength and duration:
 
-| Preset | Mood | Opinion |
+| Preset | Mood | Opinion | Strength and duration |
+| --- | --- | --- | --- |
+| Vanilla | as in the game | as in the game | 100% |
+| Less Rebuff (the default) | 1 | as in the game | as they are |
+| Less Rebuff + opinion | 1 | 1 | as they are |
+
+In the game, the mood limits are 5, 5, 2, 2, 2 and 5 (in the order above). Only the first two events stack opinion, up to 5 times each about the same person (−10 and −15 each, up to −41 and −61). The others already allow one per person. The penalties, and how long they last:
+
+| Event | Mood | Opinion |
 | --- | --- | --- |
-| Vanilla | as in the game | as in the game |
-| Less Rebuff (the default) | 1 | as in the game |
-| Less Rebuff + opinion | 1 | 1 |
+| Failed to romance someone | −5 for 3 days | −10 for 10 days |
+| Someone failed to romance me | −3 for 3 days | −15 for 10 days |
+| Someone broke up with me | −15 for 25 days | −50 for 60 days |
+| Someone cheated on me | −20 for 25 days | −70 for 120 days |
+| Someone divorced me | −20 for 30 days | −70 for 180 days |
+| Someone rejected my marriage proposal | −18 for 25 days | −30 for 60 days |
 
-In the game, the mood limits are 5, 5, 2, 2, 2 and 5 (in the order above). Only the first two events stack opinion, up to 5 times each about the same person (−10 and −15 each, up to −41 and −61). The others already allow one per person.
-
-Changes apply at once, in a game in progress too. Lowering a limit doesn't take away penalties colonists already have: the extra ones go the next time the colonist gets the same penalty (for opinion, about the same person), or when they wear off. The settings are kept in RimWorld's `Config` folder, not in saves, so the mod is safe to add to or remove from a game in progress.
+Changes apply at once, in a game in progress too, to the penalties colonists already have, except for opinion strength: an opinion penalty keeps the strength it had when the colonist got it, so a change applies to new ones. A shorter duration ends the penalties already older than it. Lowering a limit doesn't take away penalties colonists already have: the extra ones go the next time the colonist gets the same penalty (for opinion, about the same person), or when they wear off. The settings are kept in RimWorld's `Config` folder, not in saves, so the mod is safe to add to or remove from a game in progress.
 
 ## How it works
 
-The events are defs, in `1.7/Defs/RomanceEventDefs.xml`, each naming the game's thoughts it sets. The mod changes two fields of those thoughts each time the game has loaded them, and again whenever the settings change. The game loads them at startup, and again when you change language in the options, which replaces every def without restarting; the mod finds the new ones then, through a def of its own (`1.7/Defs/LessRebuff.xml`) that the game calls on every load, so it needs no Harmony:
+The events are defs, in `1.7/Defs/RomanceEventDefs.xml`, each naming the game's thoughts it sets. The mod changes these fields of those thoughts each time the game has loaded them, and again whenever the settings change. The game loads them at startup, and again when you change language in the options, which replaces every def without restarting; the mod finds the new ones then, through a def of its own (`1.7/Defs/LessRebuff.xml`) that the game calls on every load, so it needs no Harmony:
 
 - A mood thought's `stackLimit` caps how many of it a colonist can have at once.
 - An opinion thought's `stackLimitForSameOtherPawn` caps how many of it a colonist can have about one person, which is all that person's opinion counts. Its `stackLimit` (300) counts across everyone and is left alone: lowering it would make a colonist forget one person's penalty when another gave the same one.
+- Strength scales each stage's `baseMoodEffect` of a mood thought, and `baseOpinionOffset` of an opinion thought. The game reads a mood penalty's effect from its stage each time, but a colonist's opinion penalty copies its stage's offset when they gain it, and keeps it in the save.
+- Duration scales the thought's `durationDays`, which the game reads each time, so a penalty older than a new, shorter duration goes at once. A thought that gives two of the page's penalties, as the mood and opinion thought of one event, or of two, has one duration: the first of them on the page sets it, and the other shows "shared".
 
-Past either limit, the oldest goes, so at 0 the thought goes as soon as the colonist gains it. The game reads both each time a colonist gains the thought. The mod changes them once the game has loaded and every mod's startup code has run, along with what that code itself queues to run when loading ends. Before that, it records the values the thoughts have then, which the Vanilla preset and the "vanilla" values on the settings page use. So a change another mod makes as the game starts counts as the game's own limit, and your settings still apply after it. A limit you set to the game's own value is saved as "vanilla", so it follows the game if a later version or another mod changes it. The presets save what they say: Vanilla follows the game, as do Less Rebuff's opinion limits, and every 1 stays 1, even where the game's own limit is also 1. Limits are saved by event, under its def's name, and only where they differ from the event's default.
+Past either limit, the oldest goes, so at 0 the thought goes as soon as the colonist gains it. The game reads both each time a colonist gains the thought. The mod changes the thoughts once the game has loaded and every mod's startup code has run, along with what that code itself queues to run when loading ends. Before that, it records the values the thoughts have then, which the Vanilla preset, the percentages and the page's tooltips use. So a change another mod makes as the game starts counts as the game's own value, and your settings still apply after it. A limit you set to the game's own value is saved as "vanilla", so it follows the game if a later version or another mod changes it. The presets save what they say: Vanilla follows the game, as do Less Rebuff's opinion limits, and every 1 stays 1, even where the game's own limit is also 1. Limits are saved by event, under its def's name, and only where they differ from the event's default; strengths and durations likewise, as percentages, only where they aren't 100%. A percentage outside 10% to 200% in a hand-edited file loads as 100%.
 
 ## For mod authors
 
@@ -64,7 +76,7 @@ Declare a `LessRebuff.RomanceEventDef` in your mod's `Defs`, with `MayRequire` s
 - `MayRequire`: without Less Rebuff, the game skips the def before it looks up its type, so it logs no error.
 - `defName`: names the event's limits in the players' settings files, so keep it the same from one version to the next, and start it with something of your own, such as your mod's name. Less Rebuff's own events are `Rebuffed`, `HadToRebuff`, `BrokeUp`, `CheatedOn`, `Divorced` and `ProposalRejected`.
 - `label`: the event's name on the page, which capitalizes it. `description`, if you give one, starts the name's tooltip, before the thoughts' effects. Translate both with `DefInjected`, as any def's.
-- `moodThought`, `opinionThought`: the `defName`s of the event's thoughts. Leave either out for an event that has only one. The page sets the mood thought's `stackLimit` and the opinion thought's `stackLimitForSameOtherPawn`.
+- `moodThought`, `opinionThought`: the `defName`s of the event's thoughts. Leave either out for an event that has only one. The page sets the mood thought's `stackLimit` and the opinion thought's `stackLimitForSameOtherPawn`, scales each stage's `baseMoodEffect` and `baseOpinionOffset`, and the thoughts' `durationDays`.
 - `defaultMoodLimit`, `defaultOpinionLimit`: the limits for a player who hasn't changed them. Without them, or with -1, they follow the game, so adding Less Rebuff changes nothing about your thoughts until the player does; the page then shows the current preset as Custom until the player picks one. With a mood default of 1, your event stacks as Less Rebuff's own do by default, and the Less Rebuff preset still shows as current.
 
 Your events come after Less Rebuff's own, in the order the game loads them, and the presets set them too.
@@ -85,19 +97,19 @@ Patch Less Rebuff's defs. To give an event another thought, as a mod that replac
 </Operation>
 ```
 
-`PatchOperationConditional` makes the patch do nothing, with no error, when Less Rebuff isn't loaded. The players' limits stay with the event's `defName`, so they apply to the new thought. Removing the whole def with `PatchOperationRemove` removes the event.
+`PatchOperationConditional` makes the patch do nothing, with no error, when Less Rebuff isn't loaded. The players' settings stay with the event's `defName`, so they apply to the new thought. Removing the whole def with `PatchOperationRemove` removes the event.
 
 ### What Less Rebuff checks
 
 Each of these logs a warning starting with `[Less Rebuff]`, once each time the game loads its defs:
 
 - **Only memories.** The game reads both limits when a colonist gains a memory, so an event leaves a thought that isn't one alone. Some situational thoughts use `stackLimit` their own way.
-- **One event per limit.** If two events name the same mood thought, or the same opinion thought, the first on the page sets its limit and the other leaves it alone.
+- **One event per limit.** If two events name the same mood thought, or the same opinion thought, the first on the page sets its limit and strength, and the other leaves it alone.
 - **Missing thoughts.** A thought the game doesn't have, as when the mod that adds it isn't loaded, shows as "not in this game".
 - **Events with nothing to set.** An event with no thought left to set is left off the page.
 - **Defaults below -1.** They follow the game.
 
-The players' limits are kept by `defName` also for events that aren't in the game: when your mod is turned off and on again, its events get their limits back.
+The players' settings are kept by `defName` also for events that aren't in the game: when your mod is turned off and on again, its events get their settings back. A thought that gives both of an event's penalties, or penalties of two events, takes its duration from the first on the page, with no warning: the page shows "shared" for the other.
 
 ### Reloading
 
@@ -105,7 +117,7 @@ A change of language in the options reloads every def, events included. Dev mode
 
 ### From C\#
 
-`RomanceThoughts.All` lists the events in the page's order, and `RomanceThoughts.Named(defName)` finds one; `LessRebuffMod.Settings.MoodLimit(event)` and `OpinionLimit(event)` give its limits in effect. The game's next load of its defs makes new ones, so look an event up again rather than keep it.
+`RomanceThoughts.All` lists the events in the page's order, and `RomanceThoughts.Named(defName)` finds one; `LessRebuffMod.Settings.MoodLimit(event)` and `OpinionLimit(event)` give its limits in effect, and `MoodStrength`, `OpinionStrength`, `MoodDuration` and `OpinionDuration` its percentages. The game's next load of its defs makes new ones, so look an event up again rather than keep it.
 
 ## Building
 

@@ -45,6 +45,32 @@
     </stages>
   </ThoughtDef>
 
+  <!-- One social thought with both a mood effect and an opinion offset, in two stages, which the LRTest_Spurned event
+       names as both its mood and its opinion thought. It lasts as long for both, so the event's mood side sets its
+       duration, and each side's strength scales its own effect in every stage. -->
+  <ThoughtDef>
+    <defName>LRTest_Spurned</defName>
+    <thoughtClass>Thought_MemorySocial</thoughtClass>
+    <durationDays>12</durationDays>
+    <stackLimit>3</stackLimit>
+    <stackLimitForSameOtherPawn>2</stackLimitForSameOtherPawn>
+    <stackedEffectMultiplier>0.9</stackedEffectMultiplier>
+    <stages>
+      <li>
+        <label>spurned by {0}</label>
+        <description>A test thought from Less Rebuff's test add-on.</description>
+        <baseMoodEffect>-6</baseMoodEffect>
+        <baseOpinionOffset>-20</baseOpinionOffset>
+      </li>
+      <li>
+        <label>spurned again by {0}</label>
+        <description>A test thought from Less Rebuff's test add-on.</description>
+        <baseMoodEffect>-8</baseMoodEffect>
+        <baseOpinionOffset>-30</baseOpinionOffset>
+      </li>
+    </stages>
+  </ThoughtDef>
+
   <!-- Takes the place of the game's RejectedMyProposalMood in Less Rebuff's ProposalRejected event (see the patch), with
        the same limit, 5. -->
   <ThoughtDef>
