@@ -15,14 +15,14 @@ This continues [Less Rebuff](https://github.com/DingoDjango/Less-Rebuff) by KapT
 
 ## Settings
 
-Options > Mod options > Less Rebuff shows one row per event above, with two limits:
+Options > Mod options > Less Rebuff shows one row per event above, and per event another mod adds (see [For mod authors](#for-mod-authors)), with two limits:
 
 - **Mood: most at once**: how many of the event's mood penalty a colonist can have at once, from anyone.
 - **Opinion: most per person**: how many of the event's opinion penalty a colonist can have about the same person.
 
 Each limit goes from 0, which turns the penalty off, to 10, or to the game's own limit if that is higher. For the first two events, the opinion penalties also hold back repeated romance attempts: a colonist tries to romance someone only while each has an opinion of at least 5 of the other. With those opinion limits at 0, only the colonists' other opinions do. The "Someone failed to romance me" mood penalty comes only when the colonist's opinion of that person, counting this attempt's opinion penalty, is 0 or lower, so with that opinion penalty off, it comes less often.
 
-Each limit shows the game's own value beside it, and each event name's tooltip lists the event's mood and opinion effects as the game defines them. A name or header too long for its space, as a translation might have, is cut short with "...", and its tooltip starts with it in full. Three presets set every limit:
+Each limit shows the game's own value beside it, and each event name's tooltip lists the event's mood and opinion effects as the game defines them. A name or header too long for its space, as a translation might have, is cut short with "...", and its tooltip starts with it in full. If the rows don't all fit, they scroll. Three presets set every limit:
 
 | Preset | Mood | Opinion |
 | --- | --- | --- |
@@ -36,12 +36,76 @@ Changes apply at once, in a game in progress too. Lowering a limit doesn't take 
 
 ## How it works
 
-The mod changes two fields of the game's thoughts each time the game has loaded them, and again whenever the settings change. The game loads them at startup, and again when you change language in the options, which replaces every thought without restarting; the mod finds the new ones then, through a def of its own (`1.7/Defs/LessRebuff.xml`) that the game calls on every load, so it needs no Harmony:
+The events are defs, in `1.7/Defs/RomanceEventDefs.xml`, each naming the game's thoughts it sets. The mod changes two fields of those thoughts each time the game has loaded them, and again whenever the settings change. The game loads them at startup, and again when you change language in the options, which replaces every def without restarting; the mod finds the new ones then, through a def of its own (`1.7/Defs/LessRebuff.xml`) that the game calls on every load, so it needs no Harmony:
 
 - A mood thought's `stackLimit` caps how many of it a colonist can have at once.
 - An opinion thought's `stackLimitForSameOtherPawn` caps how many of it a colonist can have about one person, which is all that person's opinion counts. Its `stackLimit` (300) counts across everyone and is left alone: lowering it would make a colonist forget one person's penalty when another gave the same one.
 
-Past either limit, the oldest goes, so at 0 the thought goes as soon as the colonist gains it. The game reads both each time a colonist gains the thought. The mod changes them once the game has loaded and every mod's startup code has run, along with what that code itself queues to run when loading ends. Before that, it records the values the thoughts have then, which the Vanilla preset and the "vanilla" values on the settings page use. So a change another mod makes as the game starts counts as the game's own limit, and your settings still apply after it. A limit you set to the game's own value is saved as "vanilla", so it follows the game if a later version or another mod changes it. The presets save what they say: Vanilla follows the game, as do Less Rebuff's opinion limits, and every 1 stays 1, even where the game's own limit is also 1.
+Past either limit, the oldest goes, so at 0 the thought goes as soon as the colonist gains it. The game reads both each time a colonist gains the thought. The mod changes them once the game has loaded and every mod's startup code has run, along with what that code itself queues to run when loading ends. Before that, it records the values the thoughts have then, which the Vanilla preset and the "vanilla" values on the settings page use. So a change another mod makes as the game starts counts as the game's own limit, and your settings still apply after it. A limit you set to the game's own value is saved as "vanilla", so it follows the game if a later version or another mod changes it. The presets save what they say: Vanilla follows the game, as do Less Rebuff's opinion limits, and every 1 stays 1, even where the game's own limit is also 1. Limits are saved by event, under its def's name, and only where they differ from the event's default.
+
+## For mod authors
+
+Another mod can add romance events to the settings page, or change or remove Less Rebuff's own, in XML alone: it needs no reference to Less Rebuff's DLL, and the mods can load in either order.
+
+### Adding an event
+
+Declare a `LessRebuff.RomanceEventDef` in your mod's `Defs`, with `MayRequire` set to Less Rebuff's package ID:
+
+```xml
+<LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+  <defName>MyMod_Jilted</defName>
+  <label>jilted</label>
+  <description>The colonist's lover left them for someone else.</description>
+  <moodThought>MyMod_JiltedMood</moodThought>
+  <opinionThought>MyMod_Jilted</opinionThought>
+</LessRebuff.RomanceEventDef>
+```
+
+- `MayRequire`: without Less Rebuff, the game skips the def before it looks up its type, so it logs no error.
+- `defName`: names the event's limits in the players' settings files, so keep it the same from one version to the next, and start it with something of your own, such as your mod's name. Less Rebuff's own events are `Rebuffed`, `HadToRebuff`, `BrokeUp`, `CheatedOn`, `Divorced` and `ProposalRejected`.
+- `label`: the event's name on the page, which capitalizes it. `description`, if you give one, starts the name's tooltip, before the thoughts' effects. Translate both with `DefInjected`, as any def's.
+- `moodThought`, `opinionThought`: the `defName`s of the event's thoughts. Leave either out for an event that has only one. The page sets the mood thought's `stackLimit` and the opinion thought's `stackLimitForSameOtherPawn`.
+- `defaultMoodLimit`, `defaultOpinionLimit`: the limits for a player who hasn't changed them. Without them, or with -1, they follow the game, so adding Less Rebuff changes nothing about your thoughts until the player does; the page then shows the current preset as Custom until the player picks one. With a mood default of 1, your event stacks as Less Rebuff's own do by default, and the Less Rebuff preset still shows as current.
+
+Your events come after Less Rebuff's own, in the order the game loads them, and the presets set them too.
+
+### Changing or removing an event
+
+Patch Less Rebuff's defs. To give an event another thought, as a mod that replaces one of the game's would:
+
+```xml
+<Operation Class="PatchOperationConditional">
+  <xpath>Defs/LessRebuff.RomanceEventDef[defName="BrokeUp"]/moodThought</xpath>
+  <match Class="PatchOperationReplace">
+    <xpath>Defs/LessRebuff.RomanceEventDef[defName="BrokeUp"]/moodThought</xpath>
+    <value>
+      <moodThought>MyMod_BrokeUpMood</moodThought>
+    </value>
+  </match>
+</Operation>
+```
+
+`PatchOperationConditional` makes the patch do nothing, with no error, when Less Rebuff isn't loaded. The players' limits stay with the event's `defName`, so they apply to the new thought. Removing the whole def with `PatchOperationRemove` removes the event.
+
+### What Less Rebuff checks
+
+Each of these logs a warning starting with `[Less Rebuff]`, once each time the game loads its defs:
+
+- **Only memories.** The game reads both limits when a colonist gains a memory, so an event leaves a thought that isn't one alone. Some situational thoughts use `stackLimit` their own way.
+- **One event per limit.** If two events name the same mood thought, or the same opinion thought, the first on the page sets its limit and the other leaves it alone.
+- **Missing thoughts.** A thought the game doesn't have, as when the mod that adds it isn't loaded, shows as "not in this game".
+- **Events with nothing to set.** An event with no thought left to set is left off the page.
+- **Defaults below -1.** They follow the game.
+
+The players' limits are kept by `defName` also for events that aren't in the game: when your mod is turned off and on again, its events get their limits back.
+
+### Reloading
+
+A change of language in the options reloads every def, events included. Dev mode's hot reload only updates the defs already loaded: it picks up a change to an event, but adding or removing one takes a restart or a change of language.
+
+### From C\#
+
+`RomanceThoughts.All` lists the events in the page's order, and `RomanceThoughts.Named(defName)` finds one; `LessRebuffMod.Settings.MoodLimit(event)` and `OpinionLimit(event)` give its limits in effect. The game's next load of its defs makes new ones, so look an event up again rather than keep it.
 
 ## Building
 
@@ -71,7 +135,7 @@ The copy mirrors the `Less Rebuff` folder: a file in the copy that isn't in that
 
 ## Tests
 
-`Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7, unattended, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, the settings page, clicked as a player would, saving and loading the settings, and changes of language. See [Tests/InGame/README.md](Tests/InGame/README.md).
+`Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7, unattended, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, the settings page, clicked as a player would, saving and loading the settings, changes of language, and another mod's events, through turning that mod off and on again. See [Tests/InGame/README.md](Tests/InGame/README.md).
 
 ## Checking the docs
 

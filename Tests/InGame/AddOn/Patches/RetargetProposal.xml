@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Gives Less Rebuff's ProposalRejected event another mood thought, as a mod that replaces one of the game's romance
+       thoughts would. Conditional: without Less Rebuff, or with a version that has no such event, it does nothing and
+       logs no error. -->
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/LessRebuff.RomanceEventDef[defName="ProposalRejected"]/moodThought</xpath>
+    <match Class="PatchOperationReplace">
+      <xpath>Defs/LessRebuff.RomanceEventDef[defName="ProposalRejected"]/moodThought</xpath>
+      <value>
+        <moodThought>LRTest_RejectedMood</moodThought>
+      </value>
+    </match>
+  </Operation>
+</Patch>

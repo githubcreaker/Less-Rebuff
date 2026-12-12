@@ -11,11 +11,12 @@ namespace LessRebuff
 {
     /// <summary>
     /// The settings page (Options > Mod options > Less Rebuff): preset buttons, then a table with one row per romance
-    /// event and its mood and opinion limits. A change applies to the game at once.
+    /// event and its mood and opinion limits, whose rows scroll if they don't all fit. A change applies to the game at once.
     /// </summary>
     public static class SettingsWindow
     {
         private const float RowHeight = 30f;
+        private const float ScrollbarWidth = 16f;
         internal const float ButtonSize = 24f;
         private const float NumberWidth = 40f;
         private const float EventColumnShare = 0.44f;
@@ -30,11 +31,14 @@ namespace LessRebuff
         /// <summary>
         /// Where the last <see cref="Draw"/> put the page's buttons, from the top left corner of its rect, for the in-game
         /// tests, which click them: the presets', in the order of <see cref="LessRebuffSettings.AllPresets"/>, then each
-        /// event's [-] and [+] for mood, then for opinion (empty where the game has no such thought).
+        /// event's [-] and [+] for mood, then for opinion (empty where it sets no such thought or the game has none). In
+        /// rows that scroll, where the scrolled row is, which may be out of sight.
         /// </summary>
         internal static IReadOnlyList<Rect> LastButtons => lastButtons;
 
         private static readonly List<Rect> lastButtons = new List<Rect>();
+
+        private static Vector2 scrollPosition;
 
         /// <summary>
         /// Texts already cut short, by text, width and font: the game's Truncate measures the text again for each
@@ -121,7 +125,16 @@ namespace LessRebuff
             listing.Label("LessRebuff_Current".Translate(current.HasValue ? PresetKey(current.Value).Translate() : "LessRebuff_Custom".Translate()));
             listing.GapLine();
 
+            // The rows scroll if they don't all fit between the header and the footnote, with room left for the scrollbar.
+            IReadOnlyList<RomanceThought> events = RomanceThoughts.All;
+            string footnote = "LessRebuff_Footnote".Translate();
+            float footnoteHeight = 12f + Text.CalcHeight(footnote, listing.ColumnWidth) + listing.verticalSpacing;
+            float room = inRect.height - listing.CurHeight - RowHeight - footnoteHeight;
+            bool scrolls = events.Count * RowHeight > room;
+            float tableWidth = scrolls ? listing.ColumnWidth - ScrollbarWidth : listing.ColumnWidth;
+
             Rect header = listing.GetRect(RowHeight);
+            header.width = tableWidth;
             Columns(header, out Rect eventColumn, out Rect moodColumn, out Rect opinionColumn);
             Text.Anchor = TextAnchor.MiddleLeft;
             string eventHeader = "LessRebuff_ColumnEvent".Translate();
@@ -135,35 +148,32 @@ namespace LessRebuff
 
             float numberWidth = NumberColumnWidth(moodColumn.width);
 
-            for (int i = 0; i < RomanceThoughts.All.Count; i++)
+            if (!scrolls)
             {
-                RomanceThought t = RomanceThoughts.All[i];
-                Rect row = listing.GetRect(RowHeight);
-                Widgets.DrawHighlightIfMouseover(row);
-                Columns(row, out eventColumn, out moodColumn, out opinionColumn);
-                Text.Anchor = TextAnchor.MiddleLeft;
-                string eventName = ("LessRebuff_Event_" + t.key).Translate();
-                bool nameFits = FittedLabel(eventColumn, eventName);
-                Text.Anchor = TextAnchor.UpperLeft;
-                if (ShowsTip(eventColumn))
+                foreach (RomanceThought t in events)
                 {
-                    TooltipHandler.TipRegion(eventColumn, WithFullText(eventName, nameFits, EventTip(t)));
+                    Rect row = listing.GetRect(RowHeight);
+                    changed |= EventRow(row, t, settings, numberWidth, Vector2.zero);
                 }
-                if (LimitCell(moodColumn, numberWidth, t.MoodDef != null, settings.MoodLimit(i), t.VanillaMoodLimit, out int mood))
+            }
+            else
+            {
+                Rect outRect = listing.GetRect(Math.Max(RowHeight, room));
+                Rect viewRect = new Rect(0f, 0f, tableWidth, events.Count * RowHeight);
+                Widgets.BeginScrollView(outRect, ref scrollPosition, viewRect);
+                // Where the rows are, from the page's corner, for LastButtons.
+                Vector2 toPage = outRect.position - scrollPosition;
+                for (int i = 0; i < events.Count; i++)
                 {
-                    settings.SetMoodLimit(i, mood);
-                    changed = true;
+                    Rect row = new Rect(0f, i * RowHeight, tableWidth, RowHeight);
+                    changed |= EventRow(row, events[i], settings, numberWidth, toPage);
                 }
-                if (LimitCell(opinionColumn, numberWidth, t.OpinionDef != null, settings.OpinionLimit(i), t.VanillaOpinionLimit, out int opinion))
-                {
-                    settings.SetOpinionLimit(i, opinion);
-                    changed = true;
-                }
+                Widgets.EndScrollView();
             }
 
             listing.GapLine();
             GUI.color = Color.gray;
-            listing.Label("LessRebuff_Footnote".Translate());
+            listing.Label(footnote);
             GUI.color = Color.white;
 
             float used = listing.CurHeight;
@@ -176,6 +186,34 @@ namespace LessRebuff
         }
 
         private static string PresetKey(LessRebuffSettings.Preset preset) => "LessRebuff_Preset_" + preset;
+
+        /// <summary>One event's row: its name, with its tooltip, and its mood and opinion limits.</summary>
+        /// <returns>Whether a button changed a limit.</returns>
+        private static bool EventRow(Rect row, RomanceThought t, LessRebuffSettings settings, float numberWidth, Vector2 toPage)
+        {
+            bool changed = false;
+            Widgets.DrawHighlightIfMouseover(row);
+            Columns(row, out Rect eventColumn, out Rect moodColumn, out Rect opinionColumn);
+            Text.Anchor = TextAnchor.MiddleLeft;
+            string eventName = t.Label;
+            bool nameFits = FittedLabel(eventColumn, eventName);
+            Text.Anchor = TextAnchor.UpperLeft;
+            if (ShowsTip(eventColumn))
+            {
+                TooltipHandler.TipRegion(eventColumn, WithFullText(eventName, nameFits, EventTip(t)));
+            }
+            if (LimitCell(moodColumn, numberWidth, t.MoodDef, t.moodDefName, settings.MoodLimit(t), t.VanillaMoodLimit, toPage, out int mood))
+            {
+                settings.SetMoodLimit(t, mood);
+                changed = true;
+            }
+            if (LimitCell(opinionColumn, numberWidth, t.OpinionDef, t.opinionDefName, settings.OpinionLimit(t), t.VanillaOpinionLimit, toPage, out int opinion))
+            {
+                settings.SetOpinionLimit(t, opinion);
+                changed = true;
+            }
+            return changed;
+        }
 
         /// <summary>The width of the mood column, and of the opinion column, on a page <paramref name="width"/> wide.</summary>
         internal static float LimitColumnWidth(float width) => (width - width * EventColumnShare) / 2f;
@@ -197,15 +235,22 @@ namespace LessRebuff
             opinionColumn = new Rect(moodColumn.xMax, row.y, limitWidth, row.height);
         }
 
-        /// <summary>Draws one limit as "[-] 3 [+] (vanilla 5)".</summary>
+        /// <summary>
+        /// Draws one limit as "[-] 3 [+] (vanilla 5)"; "not in this game" if the event names a thought the game doesn't
+        /// have; or nothing if it sets no such thought. <paramref name="toPage"/> takes the cell to the page's corner.
+        /// </summary>
         /// <returns>Whether a button changed the limit, which is then in <paramref name="newLimit"/>.</returns>
-        private static bool LimitCell(Rect cell, float numberWidth, bool available, int limit, int vanilla, out int newLimit)
+        private static bool LimitCell(Rect cell, float numberWidth, ThoughtDef thought, string thoughtName, int limit, int vanilla, Vector2 toPage, out int newLimit)
         {
             newLimit = limit;
-            if (!available)
+            if (thought == null)
             {
                 lastButtons.Add(default);
                 lastButtons.Add(default);
+                if (thoughtName == null)
+                {
+                    return false;
+                }
                 GUI.color = Color.gray;
                 Text.Anchor = TextAnchor.MiddleLeft;
                 string notInGame = "LessRebuff_NotInGame".Translate();
@@ -223,8 +268,8 @@ namespace LessRebuff
             Rect number = new Rect(minus.xMax, cell.y, numberWidth, cell.height);
             Rect plus = new Rect(number.xMax, buttonY, ButtonSize, ButtonSize);
             Rect vanillaLabel = new Rect(plus.xMax + 8f, cell.y, Math.Max(0f, cell.xMax - plus.xMax - 8f), cell.height);
-            lastButtons.Add(minus);
-            lastButtons.Add(plus);
+            lastButtons.Add(new Rect(minus.position + toPage, minus.size));
+            lastButtons.Add(new Rect(plus.position + toPage, plus.size));
 
             // The game's own limit may be negative (no limit), set by another mod; StepLimit says where the page offers it.
             int down = LessRebuffSettings.StepLimit(limit, vanilla, -1);
@@ -351,13 +396,14 @@ namespace LessRebuff
 
         /// <summary>
         /// An event's tooltip: its description, a blank line, then its mood and opinion thoughts as the game defines them.
-        /// A thought that is missing, or whose first stage is, gets no line.
+        /// A thought that is missing, or whose first stage is, gets no line. With no description, the thoughts' lines
+        /// start it.
         /// </summary>
         public static string EventTip(RomanceThought t)
         {
             ArgumentNullException.ThrowIfNull(t);
-            StringBuilder tip = new StringBuilder(("LessRebuff_Event_" + t.key + "_Desc").Translate());
-            string separator = "\n\n";
+            StringBuilder tip = new StringBuilder(t.Description ?? "");
+            string separator = tip.Length > 0 ? "\n\n" : "";
             // RimWorld runs in en-US, which writes these numbers as the invariant culture does.
             ThoughtStage mood = FirstStage(t.MoodDef);
             if (mood != null)

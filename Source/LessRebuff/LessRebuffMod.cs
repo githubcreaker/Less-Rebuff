@@ -8,8 +8,12 @@ namespace LessRebuff
         /// <summary>The settings, loaded when the game creates the mod, before it loads its defs.</summary>
         public static LessRebuffSettings Settings { get; private set; }
 
+        /// <summary>This mod, whose own romance events come first on the settings page.</summary>
+        internal static ModContentPack ContentPack { get; private set; }
+
         public LessRebuffMod(ModContentPack content) : base(content)
         {
+            ContentPack = content;
             Settings = GetSettings<LessRebuffSettings>();
         }
 
@@ -26,7 +30,7 @@ namespace LessRebuff
     }
 
     /// <summary>
-    /// The mod's one def, in 1.7/Defs/LessRebuff.xml. It holds nothing: it is there because the game resolves every def
+    /// The mod's own def, in 1.7/Defs/LessRebuff.xml. It holds nothing: it is there because the game resolves every def
     /// each time it loads them. That is at startup, and again, without restarting, when the player changes language in
     /// the options, which clears every def and loads new ones, or uses dev mode's hot reload, which reads every def again
     /// into the one already loaded. Either way these thoughts get their limits from the XML again, and the game doesn't

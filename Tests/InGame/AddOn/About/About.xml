@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>Less Rebuff test add-on</name>
+  <author>githubcreaker</author>
+  <packageId>lrtest.addon</packageId>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <description>Adds romance events to Less Rebuff's settings and changes one of its own, as another mod would, for its in-game tests (Tests/InGame in its repository). It doesn't depend on Less Rebuff: run.sh loads it first.</description>
+</ModMetaData>

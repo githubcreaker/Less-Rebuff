@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs Less Rebuff's in-game tests: builds the mod and the test harness, installs both in RimWorld's Mods folder, starts
-# RimWorld once per scenario and reports each check. macOS only. See Tests/InGame/README.md.
+# Runs Less Rebuff's in-game tests: builds the mod and the test harness, installs them and the test add-on in RimWorld's
+# Mods folder, starts RimWorld once per scenario and reports each check. macOS only. See Tests/InGame/README.md.
 #   Tests/InGame/run.sh [--headless]
 set -euo pipefail
 
@@ -20,11 +20,13 @@ GAME="$MANAGED_DIR/RimWorld"
 MODS="$RIMWORLD_DIR/Mods"
 MOD_COPY="$MODS/LRTest_LessRebuff"
 HARNESS_COPY="$MODS/LRTest_Harness"
+ADDON_COPY="$MODS/LRTest_AddOn"
 BACKUP="$WORK/log-backup"
 PARKED="$WORK/parked-mods"
 RESULTS="$WORK/results"
-# reload and language check the settings file that main leaves, so main runs first.
-SCENARIOS=(main reload language)
+# reload and language check the settings file that main leaves, so main runs first. The add-on scenarios follow from
+# it too, each from the one before: with the test add-on, without it, then with it again.
+SCENARIOS=(main reload language addon addon-off addon-on)
 
 die() {
   echo "run.sh: $*" >&2
@@ -55,7 +57,7 @@ TIMEOUT_BIN=$(command -v timeout || command -v gtimeout) ||
 if pgrep -x RimWorld >/dev/null; then
   die "RimWorld is running; quit it first."
 fi
-for f in "$MOD_COPY" "$HARNESS_COPY"; do
+for f in "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY"; do
   [ ! -e "$f" ] || die "$f is left from a run that didn't finish. Make sure no run is going, then delete it."
 done
 [ ! -e "$BACKUP" ] || die "$BACKUP holds RimWorld's logs from a run that didn't finish. Copy them back to $LOG_DIR, then delete it."
@@ -80,7 +82,7 @@ dotnet build "$ROOT/Tests/InGame/Harness" -c Release --disable-build-servers -no
 
 # Every launch of the game rotates Player.log into Player-prev.log: keep both, and put them back at the end.
 mkdir -p "$BACKUP" "$RESULTS"
-rm -f "$RESULTS/settings-window.png" "$RESULTS/settings-window-long-texts.png"
+rm -f "$RESULTS/settings-window.png" "$RESULTS/settings-window-long-texts.png" "$RESULTS/settings-window-addon.png"
 for f in Player.log Player-prev.log; do
   if [ -e "$LOG_DIR/$f" ]; then
     cp -p "$LOG_DIR/$f" "$BACKUP/$f"
@@ -91,7 +93,7 @@ done
 # shellcheck disable=SC2329
 cleanup() {
   local status=$? restored=1 parked_back=1 f
-  rm -rf "$MOD_COPY" "$HARNESS_COPY"
+  rm -rf "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY"
   if [ -d "$PARKED" ]; then
     for f in "$PARKED"/*; do
       [ -e "$f" ] || continue
@@ -133,8 +135,9 @@ if [ ${#to_park[@]} -gt 0 ]; then
   done
 fi
 
-# -mod= loads only mods in the Mods folder (and every installed DLC), so both go there.
+# -mod= loads only mods in the Mods folder (and every installed DLC), so all three go there. The test add-on is XML only.
 rsync -a --exclude .DS_Store "$ROOT/Less Rebuff/" "$MOD_COPY/"
+rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/AddOn/" "$ADDON_COPY/"
 mkdir -p "$HARNESS_COPY/Assemblies"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/About/" "$HARNESS_COPY/About/"
 cp "$ROOT/Tests/InGame/Harness/bin/LRTestHarness.dll" "$HARNESS_COPY/Assemblies/"
@@ -186,11 +189,17 @@ for scenario in "${SCENARIOS[@]}"; do
   if [ "$scenario" = language ]; then
     start_arg=()
   fi
+  # The test add-on, where a scenario has it, comes first in the list: the game loads the mods in that order, and
+  # Less Rebuff must list its own events first whatever the order.
+  mods="githubcreaker.LessRebuff,lrtest.harness"
+  case "$scenario" in
+    addon | addon-on) mods="lrtest.addon,$mods" ;;
+  esac
   set +e
   # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog. --foreground lets Ctrl-C
   # reach the game, which timeout otherwise starts apart from the terminal: the script would wait until it ended.
   "$TIMEOUT_BIN" --foreground -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
-    -mod="githubcreaker.LessRebuff,lrtest.harness" -lrtest="$scenario" -lrtestrun="$run_id" -lrtestshots="$RESULTS" \
+    -mod="$mods" -lrtest="$scenario" -lrtestrun="$run_id" -lrtestshots="$RESULTS" \
     >"$RESULTS/stdout-$scenario.txt" 2>&1
   game_status=$?
   set -e
@@ -237,9 +246,11 @@ done
 
 echo
 echo "Logs: $RESULTS"
-# main saves two with a window, for a person to look at: as it is, and with texts too long for their space.
+# With a window, main saves two for a person to look at: as it is, and with texts too long for their space. addon saves
+# a third, with the add-on's events.
 if [ -f "$RESULTS/settings-window.png" ]; then
   echo "Screenshots of the settings window: $RESULTS/settings-window.png"
   echo "  and with texts too long for their space: $RESULTS/settings-window-long-texts.png"
+  echo "  and with the test add-on's events: $RESULTS/settings-window-addon.png"
 fi
 exit "$failed"

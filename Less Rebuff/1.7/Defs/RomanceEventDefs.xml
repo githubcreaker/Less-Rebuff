@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- The romance events on the settings page, in its order, each with the game's thoughts whose limits it sets. A
+       defName names the event's limits in the settings file, so it must not change. Another mod can add events of its
+       own, or change or remove these with a patch: see "For mod authors" in the README. By default each mood penalty
+       applies once at most (1), and opinion penalties stack as in the game (-1 follows the game). -->
+
+  <LessRebuff.RomanceEventDef>
+    <defName>Rebuffed</defName>
+    <label>failed to romance someone</label>
+    <description>The colonist tried to romance someone and was turned down.</description>
+    <moodThought>RebuffedMyRomanceAttemptMood</moodThought>
+    <opinionThought>RebuffedMyRomanceAttempt</opinionThought>
+    <defaultMoodLimit>1</defaultMoodLimit>
+  </LessRebuff.RomanceEventDef>
+
+  <LessRebuff.RomanceEventDef>
+    <defName>HadToRebuff</defName>
+    <label>someone failed to romance me</label>
+    <description>Someone tried to romance the colonist and was turned down. The colonist gets the mood penalty only when their opinion of that person, counting this attempt's opinion penalty, is 0 or lower, so with that penalty off, less often.</description>
+    <moodThought>FailedRomanceAttemptOnMeLowOpinionMood</moodThought>
+    <opinionThought>FailedRomanceAttemptOnMe</opinionThought>
+    <defaultMoodLimit>1</defaultMoodLimit>
+  </LessRebuff.RomanceEventDef>
+
+  <LessRebuff.RomanceEventDef>
+    <defName>BrokeUp</defName>
+    <label>someone broke up with me</label>
+    <description>The colonist's lover or fiancé broke up with them.</description>
+    <moodThought>BrokeUpWithMeMood</moodThought>
+    <opinionThought>BrokeUpWithMe</opinionThought>
+    <defaultMoodLimit>1</defaultMoodLimit>
+  </LessRebuff.RomanceEventDef>
+
+  <LessRebuff.RomanceEventDef>
+    <defName>CheatedOn</defName>
+    <label>someone cheated on me</label>
+    <description>The colonist's lover or fiancé started a romance with someone else, which ended their relationship.</description>
+    <moodThought>CheatedOnMeMood</moodThought>
+    <opinionThought>CheatedOnMe</opinionThought>
+    <defaultMoodLimit>1</defaultMoodLimit>
+  </LessRebuff.RomanceEventDef>
+
+  <LessRebuff.RomanceEventDef>
+    <defName>Divorced</defName>
+    <label>someone divorced me</label>
+    <description>The colonist's spouse divorced them.</description>
+    <moodThought>DivorcedMeMood</moodThought>
+    <opinionThought>DivorcedMe</opinionThought>
+    <defaultMoodLimit>1</defaultMoodLimit>
+  </LessRebuff.RomanceEventDef>
+
+  <LessRebuff.RomanceEventDef>
+    <defName>ProposalRejected</defName>
+    <label>someone rejected my marriage proposal</label>
+    <description>The colonist proposed marriage and was turned down.</description>
+    <moodThought>RejectedMyProposalMood</moodThought>
+    <opinionThought>RejectedMyProposal</opinionThought>
+    <defaultMoodLimit>1</defaultMoodLimit>
+  </LessRebuff.RomanceEventDef>
+</Defs>

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
 
-  <!-- Mod settings page: Options > Mod options > Less Rebuff. Each _Desc text is a tooltip. -->
+  <!-- Mod settings page: Options > Mod options > Less Rebuff. Each _Desc text is a tooltip. The events' names and
+       descriptions are their defs' labels and descriptions, in Defs/RomanceEventDefs.xml: translate them with
+       DefInjected/LessRebuff.RomanceEventDef. -->
 
   <LessRebuff_Intro>Sets how many of each romance penalty a colonist can have at once. The default is Less Rebuff's original behavior: mood penalties don't stack, and opinion penalties stack as in the game.</LessRebuff_Intro>
 
@@ -28,21 +30,8 @@
   <LessRebuff_Off>off</LessRebuff_Off>
   <!-- Shown in place of a number when another mod has removed the game's limit. Keep it short: it shares a narrow column. -->
   <LessRebuff_NoLimit>no limit</LessRebuff_NoLimit>
-  <!-- Shown instead of a limit when the game has no such thought, as when another mod removed it. -->
+  <!-- Shown instead of a limit when the game has no thought the event names, as when another mod removed it. -->
   <LessRebuff_NotInGame>not in this game</LessRebuff_NotInGame>
-
-  <LessRebuff_Event_Rebuffed>Failed to romance someone</LessRebuff_Event_Rebuffed>
-  <LessRebuff_Event_Rebuffed_Desc>The colonist tried to romance someone and was turned down.</LessRebuff_Event_Rebuffed_Desc>
-  <LessRebuff_Event_HadToRebuff>Someone failed to romance me</LessRebuff_Event_HadToRebuff>
-  <LessRebuff_Event_HadToRebuff_Desc>Someone tried to romance the colonist and was turned down. The colonist gets the mood penalty only when their opinion of that person, counting this attempt's opinion penalty, is 0 or lower, so with that penalty off, less often.</LessRebuff_Event_HadToRebuff_Desc>
-  <LessRebuff_Event_BrokeUp>Someone broke up with me</LessRebuff_Event_BrokeUp>
-  <LessRebuff_Event_BrokeUp_Desc>The colonist's lover or fiancé broke up with them.</LessRebuff_Event_BrokeUp_Desc>
-  <LessRebuff_Event_CheatedOn>Someone cheated on me</LessRebuff_Event_CheatedOn>
-  <LessRebuff_Event_CheatedOn_Desc>The colonist's lover or fiancé started a romance with someone else, which ended their relationship.</LessRebuff_Event_CheatedOn_Desc>
-  <LessRebuff_Event_Divorced>Someone divorced me</LessRebuff_Event_Divorced>
-  <LessRebuff_Event_Divorced_Desc>The colonist's spouse divorced them.</LessRebuff_Event_Divorced_Desc>
-  <LessRebuff_Event_ProposalRejected>Someone rejected my marriage proposal</LessRebuff_Event_ProposalRejected>
-  <LessRebuff_Event_ProposalRejected_Desc>The colonist proposed marriage and was turned down.</LessRebuff_Event_ProposalRejected_Desc>
 
   <!-- In each event's tooltip, from the game's own thoughts. {0}: the thought's label, with "..." for the other person; {1}: its mood or opinion effect; {2}: how many days it lasts. -->
   <LessRebuff_MoodTip>Mood: "{0}", {1} for {2} days.</LessRebuff_MoodTip>

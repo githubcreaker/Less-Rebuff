@@ -51,11 +51,14 @@ resharper_loop_can_be_partly_converted_to_query_highlighting = none
 resharper_foreach_can_be_converted_to_query_using_another_get_enumerator_highlighting = none
 resharper_foreach_can_be_partly_converted_to_query_using_another_get_enumerator_highlighting = none
 
-# Also off in this repository: Rider's null-propagation suggestion (C# 14's x?.y = z for an if statement) and the
+# Also off in this repository: Rider's null-propagation suggestion (C# 14's x?.y = z for an if statement), its other C#
+# 14 suggestions (the field keyword in place of a field, extension blocks in place of extension methods), and the
 # suggestion to generate the event tooltip's regex at compile time, which only runs when a tooltip is built (SYSLIB1045);
 # and, for the SDK analyzers, the rule against public instance fields (CA1051), which RimWorld's lowerCamelCase public
 # fields follow, as this mod's readonly RomanceThought fields do.
 resharper_use_null_propagation_highlighting = none
+resharper_replace_with_field_keyword_highlighting = none
+resharper_convert_to_extension_block_highlighting = none
 dotnet_diagnostic.SYSLIB1045.severity = none
 dotnet_diagnostic.CA1051.severity = none
 

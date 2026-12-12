@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Xml;
 using Verse;
 
 namespace LessRebuff
 {
     /// <summary>
-    /// How many of each romance penalty a colonist can have at once. Kept in RimWorld's Config folder, not in saves.
+    /// How many of each romance penalty a colonist can have at once, by event (<see cref="RomanceThought"/>). Kept in
+    /// RimWorld's Config folder, not in saves.
     /// </summary>
     public class LessRebuffSettings : ModSettings
     {
@@ -35,70 +39,74 @@ namespace LessRebuff
         /// </summary>
         public static readonly IReadOnlyList<Preset> AllPresets = Array.AsReadOnly(new[] { Preset.Vanilla, Preset.LessRebuff, Preset.LessRebuffOpinion });
 
-        // The defaults are the LessRebuff preset, so a player updating from the original mod sees no change. Loading the
-        // settings uses them for a limit the file doesn't have, and saving leaves out a limit equal to its default.
-        private const int DefaultMoodLimit = 1;
-        private const int DefaultOpinionLimit = Vanilla;
+        // The limits that differ from their event's default, by event key: Vanilla to follow the game's own limit, or 0 and
+        // up. A limit set to the game's own value with the page's buttons is kept as Vanilla too. A preset keeps its own
+        // values (see ApplyPreset). Keyed, not by the events' order, so that the limits of an event that isn't in the game
+        // now, as when another mod that adds it is turned off, stay in the file for when it is back.
+        private readonly Dictionary<string, int> moodLimits = new Dictionary<string, int>();
+        private readonly Dictionary<string, int> opinionLimits = new Dictionary<string, int>();
 
-        // One limit per thought, indexed like RomanceThoughts.All and sized from it, so a thought added there gets a limit
-        // here. Vanilla follows the game's own limit; a limit set to the game's own value with the page's buttons is kept
-        // as Vanilla too. A preset keeps its own values (see ApplyPreset).
-        private readonly int[] moodLimits = Filled(DefaultMoodLimit);
-        private readonly int[] opinionLimits = Filled(DefaultOpinionLimit);
-
-        // RomanceThoughts.All is built from names alone, so this is safe at any time: the game's defs are looked up later.
-        private static int[] Filled(int limit)
+        /// <summary>The mood limit in effect for the event.</summary>
+        public int MoodLimit(RomanceThought t)
         {
-            int[] limits = new int[RomanceThoughts.All.Count];
-            Array.Fill(limits, limit);
-            return limits;
+            ArgumentNullException.ThrowIfNull(t);
+            int limit = moodLimits.GetValueOrDefault(t.key, t.DefaultMoodLimit);
+            return limit == Vanilla ? t.VanillaMoodLimit : limit;
         }
 
-        /// <summary>The mood limit in effect for <see cref="RomanceThoughts.All"/>[i].</summary>
-        public int MoodLimit(int i)
+        /// <summary>The per-person opinion limit in effect for the event.</summary>
+        public int OpinionLimit(RomanceThought t)
         {
-            RomanceThoughts.FindDefs();
-            return moodLimits[i] == Vanilla ? RomanceThoughts.All[i].VanillaMoodLimit : moodLimits[i];
-        }
-
-        /// <summary>The per-person opinion limit in effect for <see cref="RomanceThoughts.All"/>[i].</summary>
-        public int OpinionLimit(int i)
-        {
-            RomanceThoughts.FindDefs();
-            return opinionLimits[i] == Vanilla ? RomanceThoughts.All[i].VanillaOpinionLimit : opinionLimits[i];
+            ArgumentNullException.ThrowIfNull(t);
+            int limit = opinionLimits.GetValueOrDefault(t.key, t.DefaultOpinionLimit);
+            return limit == Vanilla ? t.VanillaOpinionLimit : limit;
         }
 
         /// <summary>
-        /// Sets the mood limit for <see cref="RomanceThoughts.All"/>[i]: <see cref="Vanilla"/> (-1, not "no limit") or the
-        /// game's own value is stored as <see cref="Vanilla"/>, to follow the game; 0 (off) and up is kept; and any other
-        /// negative value gives the default, 1, as it does when the settings are loaded.
+        /// Sets the event's mood limit: <see cref="Vanilla"/> (-1, not "no limit") or the game's own value is stored as
+        /// <see cref="Vanilla"/>, to follow the game; 0 (off) and up is kept; and any other negative value gives the
+        /// event's default, as it does when the settings are loaded.
         /// </summary>
-        public void SetMoodLimit(int i, int limit)
+        public void SetMoodLimit(RomanceThought t, int limit)
         {
-            RomanceThoughts.FindDefs();
-            moodLimits[i] = limit == RomanceThoughts.All[i].VanillaMoodLimit ? Vanilla : Sanitized(limit, DefaultMoodLimit);
+            ArgumentNullException.ThrowIfNull(t);
+            Store(moodLimits, t.key, limit == t.VanillaMoodLimit ? Vanilla : limit, t.DefaultMoodLimit);
         }
 
-        /// <summary>
-        /// Sets the per-person opinion limit for <see cref="RomanceThoughts.All"/>[i], as <see cref="SetMoodLimit"/> does,
-        /// except that the default, for any other negative value, follows the game.
-        /// </summary>
-        public void SetOpinionLimit(int i, int limit)
+        /// <summary>Sets the event's per-person opinion limit, as <see cref="SetMoodLimit"/> does.</summary>
+        public void SetOpinionLimit(RomanceThought t, int limit)
         {
-            RomanceThoughts.FindDefs();
-            opinionLimits[i] = limit == RomanceThoughts.All[i].VanillaOpinionLimit ? Vanilla : Sanitized(limit, DefaultOpinionLimit);
+            ArgumentNullException.ThrowIfNull(t);
+            Store(opinionLimits, t.key, limit == t.VanillaOpinionLimit ? Vanilla : limit, t.DefaultOpinionLimit);
         }
 
+        // Keeps a limit only where it differs from the event's default, which is then what a missing one gives. Any
+        // negative value other than Vanilla gives the default too.
+        private static void Store(Dictionary<string, int> limits, string key, int limit, int fallback)
+        {
+            if (limit == fallback || !IsStored(limit))
+            {
+                limits.Remove(key);
+            }
+            else
+            {
+                limits[key] = limit;
+            }
+        }
+
+        private static bool IsStored(int limit) => limit == Vanilla || limit >= Lowest;
+
         /// <summary>
-        /// Sets every limit to the preset's. Vanilla, and Less Rebuff's opinion limits, follow the game; every 1 is kept
-        /// as 1, even where the game's own limit is 1 now, so a later game version or another mod can't change it.
+        /// Sets the limits of every event in the game to the preset's. Vanilla, and Less Rebuff's opinion limits, follow
+        /// the game; every 1 is kept as 1, even where the game's own limit is 1 now, so a later game version or another
+        /// mod can't change it. The limits of an event that isn't in the game now are left as they are.
         /// </summary>
         public void ApplyPreset(Preset preset)
         {
-            for (int i = 0; i < RomanceThoughts.All.Count; i++)
+            foreach (RomanceThought t in RomanceThoughts.All)
             {
-                moodLimits[i] = preset == Preset.Vanilla ? Vanilla : 1;
-                opinionLimits[i] = preset == Preset.LessRebuffOpinion ? 1 : Vanilla;
+                Store(moodLimits, t.key, preset == Preset.Vanilla ? Vanilla : 1, t.DefaultMoodLimit);
+                Store(opinionLimits, t.key, preset == Preset.LessRebuffOpinion ? 1 : Vanilla, t.DefaultOpinionLimit);
             }
         }
 
@@ -137,17 +145,19 @@ namespace LessRebuff
         /// <summary>The preset whose limits are all in effect now, or null if the settings match none.</summary>
         public Preset? CurrentPreset()
         {
-            RomanceThoughts.FindDefs();
-            for (int p = 0; p < AllPresets.Count; p++)
+            IReadOnlyList<RomanceThought> events = RomanceThoughts.All;
+            foreach (Preset preset in AllPresets)
             {
-                Preset preset = AllPresets[p];
                 bool matches = true;
-                for (int i = 0; i < RomanceThoughts.All.Count && matches; i++)
+                foreach (RomanceThought t in events)
                 {
-                    RomanceThought t = RomanceThoughts.All[i];
                     int mood = preset == Preset.Vanilla ? t.VanillaMoodLimit : 1;
                     int opinion = preset == Preset.LessRebuffOpinion ? 1 : t.VanillaOpinionLimit;
-                    matches = (t.MoodDef == null || MoodLimit(i) == mood) && (t.OpinionDef == null || OpinionLimit(i) == opinion);
+                    if ((t.MoodDef != null && MoodLimit(t) != mood) || (t.OpinionDef != null && OpinionLimit(t) != opinion))
+                    {
+                        matches = false;
+                        break;
+                    }
                 }
                 if (matches)
                 {
@@ -157,26 +167,56 @@ namespace LessRebuff
             return null;
         }
 
+        /// <summary>
+        /// Writes each stored limit as mood_{key} or opinion_{key}: the game's events' in their order, then any others'.
+        /// Loads every such limit in the file, whatever events the game has, as it loads the settings before its defs.
+        /// </summary>
         public override void ExposeData()
         {
             base.ExposeData();
-            // Only limits that differ from the defaults are written.
-            for (int i = 0; i < RomanceThoughts.All.Count; i++)
+            if (Scribe.mode == LoadSaveMode.Saving)
             {
-                string key = RomanceThoughts.All[i].key;
-                Scribe_Values.Look(ref moodLimits[i], "mood_" + key, DefaultMoodLimit);
-                Scribe_Values.Look(ref opinionLimits[i], "opinion_" + key, DefaultOpinionLimit);
-                if (Scribe.mode == LoadSaveMode.LoadingVars)
+                List<string> keys = RomanceThoughts.All.Select(t => t.key).ToList();
+                keys.AddRange(moodLimits.Keys.Concat(opinionLimits.Keys).Except(keys).Distinct().OrderBy(k => k, StringComparer.Ordinal));
+                foreach (string key in keys)
                 {
-                    // The page stores only Vanilla or 0 and up. Any other negative value comes from a hand-edited file and
-                    // would mean no limit, which the page offers only when it is the game's own (stored as Vanilla). It
-                    // gets the default, as a limit missing from the file does, not 0, which turns the penalty off.
-                    moodLimits[i] = Sanitized(moodLimits[i], DefaultMoodLimit);
-                    opinionLimits[i] = Sanitized(opinionLimits[i], DefaultOpinionLimit);
+                    Write(moodLimits, MoodPrefix, key);
+                    Write(opinionLimits, OpinionPrefix, key);
+                }
+            }
+            else if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                moodLimits.Clear();
+                opinionLimits.Clear();
+                foreach (XmlNode node in Scribe.loader.curXmlParent.ChildNodes)
+                {
+                    // The page stores only Vanilla or 0 and up. Any other value comes from a hand-edited file, where a
+                    // negative one would mean no limit, which the page offers only when it is the game's own (stored as
+                    // Vanilla): such a limit is left out, so it gives the default, as a missing one does, not 0, which
+                    // turns the penalty off.
+                    if (node is XmlElement && int.TryParse(node.InnerText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int limit) && IsStored(limit))
+                    {
+                        if (node.Name.StartsWith(MoodPrefix, StringComparison.Ordinal))
+                        {
+                            moodLimits[node.Name.Substring(MoodPrefix.Length)] = limit;
+                        }
+                        else if (node.Name.StartsWith(OpinionPrefix, StringComparison.Ordinal))
+                        {
+                            opinionLimits[node.Name.Substring(OpinionPrefix.Length)] = limit;
+                        }
+                    }
                 }
             }
         }
 
-        private static int Sanitized(int limit, int fallback) => limit == Vanilla || limit >= Lowest ? limit : fallback;
+        private const string MoodPrefix = "mood_", OpinionPrefix = "opinion_";
+
+        private static void Write(Dictionary<string, int> limits, string prefix, string key)
+        {
+            if (limits.TryGetValue(key, out int limit))
+            {
+                Scribe_Values.Look(ref limit, prefix + key, forceSave: true);
+            }
+        }
     }
 }

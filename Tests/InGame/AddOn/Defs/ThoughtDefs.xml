@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- The add-on's own romance thoughts, as another mod's would be. Their limits are neither the game's for its own
+       romance thoughts nor ones Less Rebuff's presets give, so the tests can tell who set them. -->
+
+  <ThoughtDef>
+    <defName>LRTest_JiltedMood</defName>
+    <durationDays>10</durationDays>
+    <stackLimit>5</stackLimit>
+    <stackedEffectMultiplier>0.5</stackedEffectMultiplier>
+    <stages>
+      <li>
+        <label>jilted by {0}</label>
+        <description>A test thought from Less Rebuff's test add-on.</description>
+        <baseMoodEffect>-4</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>LRTest_Jilted</defName>
+    <thoughtClass>Thought_MemorySocial</thoughtClass>
+    <durationDays>20</durationDays>
+    <stackLimit>300</stackLimit>
+    <stackLimitForSameOtherPawn>4</stackLimitForSameOtherPawn>
+    <stackedEffectMultiplier>0.9</stackedEffectMultiplier>
+    <stages>
+      <li>
+        <label>jilted me</label>
+        <baseOpinionOffset>-10</baseOpinionOffset>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <ThoughtDef>
+    <defName>LRTest_SnubbedMood</defName>
+    <durationDays>5</durationDays>
+    <stackLimit>6</stackLimit>
+    <stages>
+      <li>
+        <label>snubbed by {0}</label>
+        <description>A test thought from Less Rebuff's test add-on.</description>
+        <baseMoodEffect>-2</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+
+  <!-- Takes the place of the game's RejectedMyProposalMood in Less Rebuff's ProposalRejected event (see the patch), with
+       the same limit, 5. -->
+  <ThoughtDef>
+    <defName>LRTest_RejectedMood</defName>
+    <durationDays>25</durationDays>
+    <stackLimit>5</stackLimit>
+    <stackedEffectMultiplier>0.5</stackedEffectMultiplier>
+    <stages>
+      <li>
+        <label>my test proposal was rejected by {0}</label>
+        <description>A test thought from Less Rebuff's test add-on.</description>
+        <baseMoodEffect>-18</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+</Defs>
