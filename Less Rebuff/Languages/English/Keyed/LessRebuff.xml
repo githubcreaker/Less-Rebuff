@@ -25,7 +25,7 @@
   <LessRebuff_ColumnStrength>Strength</LessRebuff_ColumnStrength>
   <LessRebuff_ColumnStrength_Desc>How strong the penalty is, as a percentage of the game's own. A mood penalty changes at once, those colonists already have too. An opinion penalty keeps the strength it had when the colonist got it, so a change applies to new ones.</LessRebuff_ColumnStrength_Desc>
   <LessRebuff_ColumnDuration>Duration</LessRebuff_ColumnDuration>
-  <LessRebuff_ColumnDuration_Desc>How long the penalty lasts, as a percentage of the game's own. A change applies at once, to penalties colonists already have too: a shorter duration ends those already older than it.</LessRebuff_ColumnDuration_Desc>
+  <LessRebuff_ColumnDuration_Desc>How long the penalty lasts, as a percentage of the game's own. A change applies at once, to penalties colonists already have too: a shorter duration ends those already older than it. A penalty that another mod gave a duration of its own, as the colonist got it, keeps that.</LessRebuff_ColumnDuration_Desc>
   <LessRebuff_RowMood>Mood</LessRebuff_RowMood>
   <LessRebuff_RowOpinion>Opinion (per person)</LessRebuff_RowOpinion>
 
@@ -43,6 +43,12 @@
 
   <!-- The values' tooltips. {0}: the game's own limit, LessRebuff_Off or LessRebuff_NoLimit. -->
   <LessRebuff_LimitTip>In the game: {0}.</LessRebuff_LimitTip>
+  <!-- Added to a limit's tooltip when the penalty's thought also gives another penalty on the page, whose limit applies to it too. {0}: the label of that penalty's event, which can be this one. -->
+  <LessRebuff_LimitSharedMood_Desc>This penalty comes from the same thought as the mood penalty of {0}, and both limits apply to that thought: a colonist keeps it, with both penalties, only while each limit allows it. At 0, either turns both off.</LessRebuff_LimitSharedMood_Desc>
+  <LessRebuff_LimitSharedOpinion_Desc>This penalty comes from the same thought as the opinion penalty of {0}, and both limits apply to that thought: a colonist keeps it, with both penalties, only while each limit allows it. At 0, either turns both off.</LessRebuff_LimitSharedOpinion_Desc>
+  <!-- Added to a strength's or duration's tooltip while the penalty is off: its limit, or that of another penalty from the same thought, is 0. -->
+  <LessRebuff_OffExisting>The penalty is off, so this applies only to those colonists already have.</LessRebuff_OffExisting>
+  <LessRebuff_OffNothing>The penalty is off, so this does nothing: those colonists already have keep the strength they started with.</LessRebuff_OffNothing>
   <!-- {0}: the penalty's effect with this strength; {1}: the game's own. -->
   <LessRebuff_MoodStrengthTip>{0} mood, where the game has {1}.</LessRebuff_MoodStrengthTip>
   <LessRebuff_OpinionStrengthTip>{0} opinion, where the game has {1}. Applies to new penalties only: those colonists already have keep theirs.</LessRebuff_OpinionStrengthTip>

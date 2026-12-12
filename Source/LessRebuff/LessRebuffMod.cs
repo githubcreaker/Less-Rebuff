@@ -8,12 +8,16 @@ namespace LessRebuff
         /// <summary>The settings, loaded when the game creates the mod, before it loads its defs.</summary>
         public static LessRebuffSettings Settings { get; private set; }
 
-        /// <summary>This mod, whose own romance events come first on the settings page.</summary>
-        internal static ModContentPack ContentPack { get; private set; }
+        /// <summary>
+        /// This mod's package ID, whose own romance events come first on the settings page. Kept rather than the content
+        /// pack: each time the game loads its defs, as after a change of language, it makes new packs for the mods, whose
+        /// defs then name the new one, while it keeps this object, made with the first.
+        /// </summary>
+        internal static string PackageId { get; private set; }
 
         public LessRebuffMod(ModContentPack content) : base(content)
         {
-            ContentPack = content;
+            PackageId = content.PackageId;
             Settings = GetSettings<LessRebuffSettings>();
         }
 

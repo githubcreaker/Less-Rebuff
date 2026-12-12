@@ -25,8 +25,9 @@ BACKUP="$WORK/log-backup"
 PARKED="$WORK/parked-mods"
 RESULTS="$WORK/results"
 # reload and language check the settings file that main leaves, so main runs first. The add-on scenarios follow from
-# it too, each from the one before: with the test add-on, without it, then with it again.
-SCENARIOS=(main reload language addon addon-off addon-on)
+# it too, each from the one before: with the test add-on, without it, with it again, then with it and a change of
+# language.
+SCENARIOS=(main reload language addon addon-off addon-on addon-language)
 
 die() {
   echo "run.sh: $*" >&2
@@ -183,17 +184,17 @@ for scenario in "${SCENARIOS[@]}"; do
   echo
   echo "== $scenario"
   write_prefs
-  # -quicktest starts a game as soon as the game has loaded. language starts without it, at the main menu, where the
-  # harness changes the language before it starts the game.
+  # -quicktest starts a game as soon as the game has loaded. language and addon-language start without it, at the main
+  # menu, where the harness changes the language before it starts the game.
   start_arg=(-quicktest)
-  if [ "$scenario" = language ]; then
-    start_arg=()
-  fi
+  case "$scenario" in
+    language | addon-language) start_arg=() ;;
+  esac
   # The test add-on, where a scenario has it, comes first in the list: the game loads the mods in that order, and
   # Less Rebuff must list its own events first whatever the order.
   mods="githubcreaker.LessRebuff,lrtest.harness"
   case "$scenario" in
-    addon | addon-on) mods="lrtest.addon,$mods" ;;
+    addon | addon-on | addon-language) mods="lrtest.addon,$mods" ;;
   esac
   set +e
   # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog. --foreground lets Ctrl-C

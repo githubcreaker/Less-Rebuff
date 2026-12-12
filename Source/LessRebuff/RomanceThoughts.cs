@@ -35,13 +35,13 @@ namespace LessRebuff
         public string Description => Def.description;
 
         /// <summary>
-        /// The mood limit for a player who hasn't changed it: <see cref="LessRebuffSettings.Vanilla"/> to follow the game,
-        /// or 0 and up.
+        /// The mood limit for a player who hasn't set it: <see cref="LessRebuffSettings.Vanilla"/> to follow the game, or 0
+        /// and up.
         /// </summary>
-        public int DefaultMoodLimit { get; }
+        public int DefaultMoodLimit { get; internal set; }
 
-        /// <summary>The opinion limit for a player who hasn't changed it, as <see cref="DefaultMoodLimit"/>.</summary>
-        public int DefaultOpinionLimit { get; }
+        /// <summary>The opinion limit for a player who hasn't set it, as <see cref="DefaultMoodLimit"/>.</summary>
+        public int DefaultOpinionLimit { get; internal set; }
 
         // The next four are set by RomanceThoughts.FindDefs on each load. Other mods can only read them; the in-game tests
         // set them through InternalsVisibleTo.
@@ -74,10 +74,68 @@ namespace LessRebuff
         /// <summary>How many days the opinion thought lasts before this mod changed it, like <see cref="VanillaMoodDays"/>.</summary>
         public float VanillaOpinionDays { get; internal set; }
 
-        // Each stage's mood effect of the mood thought, and opinion offset of the opinion thought, before this mod changed
-        // them, as the last load left them: NaN for a null stage, which has none.
-        internal float[] VanillaMoodEffects { get; set; } = Array.Empty<float>();
-        internal float[] VanillaOpinionOffsets { get; set; } = Array.Empty<float>();
+        // The mood effect of each stage of the mood thought, and the opinion offset of each stage of the opinion thought,
+        // before this mod changed them: as the last load left them, or, for a stage another mod adds later, as it was when
+        // this mod first saw it. Kept by the stage itself, not its place, so that a stage put before the others, or taken
+        // out, doesn't give them another's value.
+        private readonly Dictionary<ThoughtStage, float> vanillaMoodStages = new Dictionary<ThoughtStage, float>(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<ThoughtStage, float> vanillaOpinionStages = new Dictionary<ThoughtStage, float>(ReferenceEqualityComparer.Instance);
+
+        // The game's own value of each stage of the mood or opinion thought, in their order now: NaN for a null stage.
+        internal float[] VanillaMoodEffects => VanillaValues(MoodDef, false);
+        internal float[] VanillaOpinionOffsets => VanillaValues(OpinionDef, true);
+
+        // The other event, if any, whose limit applies to this event's mood thought: the one whose opinion thought it is,
+        // which is this one where it names one thought for both. The game keeps a memory only while both its limits allow
+        // it. Likewise for the opinion thought, which may be another event's mood thought. Set by RomanceThoughts.FindDefs.
+        internal RomanceThought MoodThoughtAlsoOpinionOf { get; set; }
+        internal RomanceThought OpinionThoughtAlsoMoodOf { get; set; }
+
+        /// <summary>
+        /// The game's own mood effect, or opinion offset, of a stage of the event's thought: as recorded, or as it is now
+        /// for a stage this mod hasn't seen yet.
+        /// </summary>
+        internal float VanillaValue(ThoughtStage stage, bool opinion) =>
+            (opinion ? vanillaOpinionStages : vanillaMoodStages).TryGetValue(stage, out float value) ? value : Current(stage, opinion);
+
+        /// <summary>
+        /// The game's own value of a stage, recorded the first time this sees the stage: for every stage, as the game
+        /// loads its defs, and for one another mod adds later, when the settings are next applied, before they change it.
+        /// </summary>
+        internal float RecordVanillaValue(ThoughtStage stage, bool opinion)
+        {
+            Dictionary<ThoughtStage, float> values = opinion ? vanillaOpinionStages : vanillaMoodStages;
+            if (!values.TryGetValue(stage, out float value))
+            {
+                value = Current(stage, opinion);
+                values.Add(stage, value);
+            }
+            return value;
+        }
+
+        // For the in-game tests: records a stage's value as the game's own.
+        internal void SetVanillaValue(ThoughtStage stage, bool opinion, float value) => (opinion ? vanillaOpinionStages : vanillaMoodStages)[stage] = value;
+
+        // Records the game's own value of every stage of both thoughts.
+        internal void RecordVanillaValues()
+        {
+            foreach ((ThoughtDef def, bool opinion) in new[] { (MoodDef, false), (OpinionDef, true) })
+            {
+                foreach (ThoughtStage stage in def?.stages ?? Enumerable.Empty<ThoughtStage>())
+                {
+                    if (stage != null)
+                    {
+                        RecordVanillaValue(stage, opinion);
+                    }
+                }
+            }
+        }
+
+        private float[] VanillaValues(ThoughtDef def, bool opinion) => def?.stages == null
+            ? Array.Empty<float>()
+            : def.stages.Select(stage => stage == null ? float.NaN : VanillaValue(stage, opinion)).ToArray();
+
+        private static float Current(ThoughtStage stage, bool opinion) => opinion ? stage.baseOpinionOffset : stage.baseMoodEffect;
 
         // Whether the event sets its mood or opinion thought's duration. A thought lasts as long for every penalty it
         // gives, so one that gives two penalties on the page, as one thought with both a mood effect and an opinion
@@ -151,6 +209,10 @@ namespace LessRebuff
         // Set each time the game resolves its defs, cleared once the mod has applied its limits to them.
         private static bool applyPending;
 
+        // The settings Apply was given while a load was under way, before OnDefsLoaded recorded the game's values, which
+        // applies them then.
+        private static LessRebuffSettings deferred;
+
         /// <summary>
         /// Makes the events from the game's <see cref="RomanceEventDef"/>s, finds their thoughts and records their limits
         /// as they are, before this mod changes them. Does nothing until the game has finished loading its defs, so a call
@@ -173,8 +235,9 @@ namespace LessRebuff
             // that it gives: as mood or opinion, of this event or an earlier one.
             HashSet<ThoughtDef> durations = new HashSet<ThoughtDef>();
             List<RomanceEventDef> defs = DefDatabase<RomanceEventDef>.AllDefsListForReading;
-            ModContentPack own = LessRebuffMod.ContentPack;
-            foreach (RomanceEventDef def in defs.Where(d => d.modContentPack == own).Concat(defs.Where(d => d.modContentPack != own)))
+            string own = LessRebuffMod.PackageId;
+            static bool Own(RomanceEventDef d, string own) => d.modContentPack != null && d.modContentPack.PackageId == own;
+            foreach (RomanceEventDef def in defs.Where(d => Own(d, own)).Concat(defs.Where(d => !Own(d, own))))
             {
                 // The game keeps one def per `defName`, so this is only a guard.
                 if (byKey.ContainsKey(def.defName))
@@ -199,13 +262,18 @@ namespace LessRebuff
                     VanillaOpinionLimit = opinionDef?.stackLimitForSameOtherPawn ?? 0,
                     VanillaMoodDays = moodDef?.durationDays ?? 0f,
                     VanillaOpinionDays = opinionDef?.durationDays ?? 0f,
-                    VanillaMoodEffects = StageValues(moodDef, false),
-                    VanillaOpinionOffsets = StageValues(opinionDef, true),
                     SetsMoodDuration = moodDef != null && durations.Add(moodDef),
                     SetsOpinionDuration = opinionDef != null && durations.Add(opinionDef)
                 };
+                t.RecordVanillaValues();
                 all.Add(t);
                 byKey.Add(t.key, t);
+            }
+            // Where one thought gives two penalties on the page, both their limits apply to it.
+            foreach (RomanceThought t in all)
+            {
+                t.MoodThoughtAlsoOpinionOf = t.MoodDef == null ? null : all.Find(u => u.OpinionDef == t.MoodDef);
+                t.OpinionThoughtAlsoMoodOf = t.OpinionDef == null ? null : all.Find(u => u.MoodDef == t.OpinionDef);
             }
         }
 
@@ -244,11 +312,6 @@ namespace LessRebuff
             found = thought;
             return name;
         }
-
-        // Each stage's mood effect, or opinion offset, of the thought as it is now: NaN for a null stage.
-        private static float[] StageValues(ThoughtDef def, bool opinion) => def?.stages == null
-            ? Array.Empty<float>()
-            : def.stages.Select(stage => stage == null ? float.NaN : opinion ? stage.baseOpinionOffset : stage.baseMoodEffect).ToArray();
 
         /// <summary>An event's default limit, or Vanilla, with a warning, if the def gives one the page doesn't store.</summary>
         private static int DefaultLimit(RomanceEventDef def, int limit, string field)
@@ -304,24 +367,36 @@ namespace LessRebuff
             }
             applyPending = false;
             defsFound = false;
-            if (LessRebuffMod.Settings == null)
+            LessRebuffSettings settings = deferred ?? LessRebuffMod.Settings;
+            deferred = null;
+            if (settings == null)
             {
                 Log.Error("[Less Rebuff] The mod's settings weren't loaded, so the game's own limits are left as they are.");
                 return;
             }
-            Apply(LessRebuffMod.Settings);
+            Apply(settings);
         }
 
-        /// <summary>Gives every event's thoughts the settings' limits, effects and durations.</summary>
+        /// <summary>
+        /// Gives every event's thoughts the settings' limits, effects and durations. While the game is loading its defs,
+        /// until the mod has recorded the game's values for that load (see <see cref="OnDefsLoaded"/>), it keeps the
+        /// settings and gives them then: other mods' startup code can still change the thoughts until that is done, so
+        /// the mod records their values after it, and values given before would be recorded as the game's own.
+        /// </summary>
         public static void Apply(LessRebuffSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
+            if (applyPending)
+            {
+                deferred = settings;
+                return;
+            }
             foreach (RomanceThought t in All)
             {
                 if (t.MoodDef != null)
                 {
                     t.MoodDef.stackLimit = settings.MoodLimit(t);
-                    Scale(t.MoodDef, t.VanillaMoodEffects, settings.MoodStrength(t), false);
+                    Scale(t, t.MoodDef, settings.MoodStrength(t), false);
                     if (t.SetsMoodDuration)
                     {
                         t.MoodDef.durationDays = Scaled(t.VanillaMoodDays, settings.MoodDuration(t));
@@ -330,7 +405,7 @@ namespace LessRebuff
                 if (t.OpinionDef != null)
                 {
                     t.OpinionDef.stackLimitForSameOtherPawn = settings.OpinionLimit(t);
-                    Scale(t.OpinionDef, t.VanillaOpinionOffsets, settings.OpinionStrength(t), true);
+                    Scale(t, t.OpinionDef, settings.OpinionStrength(t), true);
                     if (t.SetsOpinionDuration)
                     {
                         t.OpinionDef.durationDays = Scaled(t.VanillaOpinionDays, settings.OpinionDuration(t));
@@ -339,24 +414,24 @@ namespace LessRebuff
             }
         }
 
-        // Gives each stage of the thought the percentage of the game's own mood effect, or opinion offset. A stage that is
-        // null, or was when the game's values were recorded, is left alone.
-        private static void Scale(ThoughtDef def, float[] vanilla, int percent, bool opinion)
+        // Gives each stage of the event's thought the percentage of its own mood effect, or opinion offset, in the game: as
+        // recorded, or, for a stage another mod added since, as it is now, which is then recorded. A null stage is left alone.
+        private static void Scale(RomanceThought t, ThoughtDef def, int percent, bool opinion)
         {
-            List<ThoughtStage> stages = def.stages;
-            for (int i = 0; stages != null && i < stages.Count && i < vanilla.Length; i++)
+            foreach (ThoughtStage stage in def.stages ?? Enumerable.Empty<ThoughtStage>())
             {
-                if (stages[i] == null || float.IsNaN(vanilla[i]))
+                if (stage == null)
                 {
                     continue;
                 }
+                float value = Scaled(t.RecordVanillaValue(stage, opinion), percent);
                 if (opinion)
                 {
-                    stages[i].baseOpinionOffset = Scaled(vanilla[i], percent);
+                    stage.baseOpinionOffset = value;
                 }
                 else
                 {
-                    stages[i].baseMoodEffect = Scaled(vanilla[i], percent);
+                    stage.baseMoodEffect = value;
                 }
             }
         }

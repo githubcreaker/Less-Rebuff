@@ -39,10 +39,12 @@ namespace LessRebuff
         /// </summary>
         public static readonly IReadOnlyList<Preset> AllPresets = Array.AsReadOnly(new[] { Preset.Vanilla, Preset.LessRebuff, Preset.LessRebuffOpinion });
 
-        // The limits that differ from their event's default, by event key: Vanilla to follow the game's own limit, or 0 and
-        // up. A limit set to the game's own value with the page's buttons is kept as Vanilla too. A preset keeps its own
-        // values (see ApplyPreset). Keyed, not by the events' order, so that the limits of an event that isn't in the game
-        // now, as when another mod that adds it is turned off, stay in the file for when it is back.
+        // The limits the player has set, by event key: Vanilla to follow the game's own limit, or 0 and up. A limit set to
+        // the game's own value with the page's buttons is kept as Vanilla too. A preset keeps its own values (see
+        // ApplyPreset). Each is kept as set, also when it is the event's default: an add-on's update, or a later version
+        // of this mod, can change that, and a limit the player never set follows it. Keyed, not by the events' order, so
+        // that the limits of an event that isn't in the game now, as when another mod that adds it is turned off, stay in
+        // the file for when it is back.
         private readonly Dictionary<string, int> moodLimits = new Dictionary<string, int>();
         private readonly Dictionary<string, int> opinionLimits = new Dictionary<string, int>();
 
@@ -64,27 +66,28 @@ namespace LessRebuff
 
         /// <summary>
         /// Sets the event's mood limit: <see cref="Vanilla"/> (-1, not "no limit") or the game's own value is stored as
-        /// <see cref="Vanilla"/>, to follow the game; 0 (off) and up is kept; and any other negative value gives the
-        /// event's default, as it does when the settings are loaded.
+        /// <see cref="Vanilla"/>, to follow the game; 0 (off) and up is kept; and any other negative value clears it, so
+        /// the event's default applies, as it does when the settings are loaded. A limit that is kept stays, also when it
+        /// is the event's default, which can change later.
         /// </summary>
         public void SetMoodLimit(RomanceThought t, int limit)
         {
             ArgumentNullException.ThrowIfNull(t);
-            Store(moodLimits, t.key, limit == t.VanillaMoodLimit ? Vanilla : limit, t.DefaultMoodLimit);
+            Store(moodLimits, t.key, limit == t.VanillaMoodLimit ? Vanilla : limit);
         }
 
         /// <summary>Sets the event's per-person opinion limit, as <see cref="SetMoodLimit"/> does.</summary>
         public void SetOpinionLimit(RomanceThought t, int limit)
         {
             ArgumentNullException.ThrowIfNull(t);
-            Store(opinionLimits, t.key, limit == t.VanillaOpinionLimit ? Vanilla : limit, t.DefaultOpinionLimit);
+            Store(opinionLimits, t.key, limit == t.VanillaOpinionLimit ? Vanilla : limit);
         }
 
-        // Keeps a limit only where it differs from the event's default, which is then what a missing one gives. Any
-        // negative value other than Vanilla gives the default too.
-        private static void Store(Dictionary<string, int> limits, string key, int limit, int fallback)
+        // Keeps a limit the page offers, whatever the event's default; any negative value other than Vanilla clears it,
+        // so the default applies.
+        private static void Store(Dictionary<string, int> limits, string key, int limit)
         {
-            if (limit == fallback || !IsStored(limit))
+            if (!IsStored(limit))
             {
                 limits.Remove(key);
             }
@@ -185,15 +188,16 @@ namespace LessRebuff
         /// <summary>
         /// Sets the limits of every event in the game to the preset's. Vanilla, and Less Rebuff's opinion limits, follow
         /// the game; every 1 is kept as 1, even where the game's own limit is 1 now, so a later game version or another
-        /// mod can't change it. Vanilla also sets every strength and duration to 100%, and the other presets leave them as
-        /// they are. The settings of an event that isn't in the game now are left as they are.
+        /// mod can't change it. Each limit is kept as the preset sets it, also where it is the event's default, so a later
+        /// default doesn't change it. Vanilla also sets every strength and duration to 100%, and the other presets leave
+        /// them as they are. The settings of an event that isn't in the game now are left as they are.
         /// </summary>
         public void ApplyPreset(Preset preset)
         {
             foreach (RomanceThought t in RomanceThoughts.All)
             {
-                Store(moodLimits, t.key, preset == Preset.Vanilla ? Vanilla : 1, t.DefaultMoodLimit);
-                Store(opinionLimits, t.key, preset == Preset.LessRebuffOpinion ? 1 : Vanilla, t.DefaultOpinionLimit);
+                Store(moodLimits, t.key, preset == Preset.Vanilla ? Vanilla : 1);
+                Store(opinionLimits, t.key, preset == Preset.LessRebuffOpinion ? 1 : Vanilla);
                 if (preset == Preset.Vanilla)
                 {
                     moodStrengths.Remove(t.key);
@@ -206,17 +210,20 @@ namespace LessRebuff
 
         /// <summary>
         /// The limit one step down (<paramref name="direction"/> below 0) or up from <paramref name="limit"/> on the
-        /// settings page, or <paramref name="limit"/> itself if there is no step that way.
+        /// settings page, for an event whose game's own limit is <paramref name="vanilla"/> and whose default is
+        /// <paramref name="defaultLimit"/> (<see cref="Vanilla"/> if it follows the game), or <paramref name="limit"/>
+        /// itself if there is no step that way.
         /// </summary>
         /// <remarks>
         /// The page offers <see cref="Lowest"/> (0, with which the game drops the thought as soon as a colonist gains it)
-        /// to <see cref="Highest"/>, or to the game's own limit if that is higher. Another mod may have set the game's own
-        /// limit to a negative value, which lifts the limit, and the page offers that value too, above the highest. (For a
-        /// mood thought, a repeat from the same person then renews their penalty instead of adding one.)
+        /// to <see cref="Highest"/>, or to the game's own limit or the event's default if either is higher, so each stays
+        /// within reach. Another mod may have set the game's own limit to a negative value, which lifts the limit, and the
+        /// page offers that value too, above the highest. (For a mood thought, a repeat from the same person then renews
+        /// their penalty instead of adding one.)
         /// </remarks>
-        public static int StepLimit(int limit, int vanilla, int direction)
+        public static int StepLimit(int limit, int vanilla, int defaultLimit, int direction)
         {
-            int highest = Math.Max(Highest, vanilla);
+            int highest = Math.Max(Highest, Math.Max(vanilla, defaultLimit));
             if (direction < 0)
             {
                 if (limit < 0)

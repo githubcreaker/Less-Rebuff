@@ -286,8 +286,9 @@ namespace LessRebuff
 
         /// <summary>
         /// One penalty's row: its name, then its limit, strength and duration, or "not in this game" where the game lacks
-        /// the thought the event names. While the limit is 0, which turns the penalty off, its strength and duration do
-        /// nothing, and are dimmed.
+        /// the thought the event names. While the penalty is off (see <see cref="PenaltyOff"/>), an opinion strength does
+        /// nothing, and is dimmed, with inactive buttons; a mood strength and a duration still apply to the penalties
+        /// colonists have. A limit that another penalty's limit of 0 turns off is dimmed, its buttons still active.
         /// </summary>
         /// <returns>Whether a button changed a value.</returns>
         private static bool PenaltyRow(Rect row, Table table, RomanceThought t, bool opinion, LessRebuffSettings settings, float numberWidth, Vector2 toPage)
@@ -322,11 +323,12 @@ namespace LessRebuff
             // The game's own limit may be negative (no limit), set by another mod; StepLimit says where the page offers it.
             int limit = opinion ? settings.OpinionLimit(t) : settings.MoodLimit(t);
             int vanilla = opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit;
-            int step = DrawValue(table.ValueCell(row, Limit), numberWidth, LimitText(limit), limit != vanilla,
-                LessRebuffSettings.StepLimit(limit, vanilla, -1) != limit, LessRebuffSettings.StepLimit(limit, vanilla, 1) != limit, false, toPage, t, settings, opinion, Limit);
+            int fallback = opinion ? t.DefaultOpinionLimit : t.DefaultMoodLimit;
+            int step = DrawValue(table.ValueCell(row, Limit), numberWidth, LimitText(limit), limit != vanilla, LessRebuffSettings.StepLimit(limit, vanilla, fallback, -1) != limit,
+                LessRebuffSettings.StepLimit(limit, vanilla, fallback, 1) != limit, limit != 0 && PenaltyOff(t, settings, opinion), toPage, t, settings, opinion, Limit);
             if (step != 0)
             {
-                int newLimit = LessRebuffSettings.StepLimit(limit, vanilla, step);
+                int newLimit = LessRebuffSettings.StepLimit(limit, vanilla, fallback, step);
                 if (opinion)
                 {
                     settings.SetOpinionLimit(t, newLimit);
@@ -338,9 +340,8 @@ namespace LessRebuff
                 changed = true;
             }
 
-            bool off = limit == 0;
             int strength = opinion ? settings.OpinionStrength(t) : settings.MoodStrength(t);
-            step = PercentValue(table.ValueCell(row, Strength), numberWidth, strength, off, toPage, t, settings, opinion, Strength);
+            step = PercentValue(table.ValueCell(row, Strength), numberWidth, strength, ValueApplies(t, settings, opinion, Strength), toPage, t, settings, opinion, Strength);
             if (step != 0)
             {
                 if (opinion)
@@ -372,7 +373,7 @@ namespace LessRebuff
                 return changed;
             }
             int duration = opinion ? settings.OpinionDuration(t) : settings.MoodDuration(t);
-            step = PercentValue(durationCell, numberWidth, duration, off, toPage, t, settings, opinion, Duration);
+            step = PercentValue(durationCell, numberWidth, duration, ValueApplies(t, settings, opinion, Duration), toPage, t, settings, opinion, Duration);
             if (step != 0)
             {
                 if (opinion)
@@ -388,15 +389,39 @@ namespace LessRebuff
             return changed;
         }
 
-        // A strength or duration, which [-] and [+] step as LessRebuffSettings.StepPercent does.
-        private static int PercentValue(Rect cell, float numberWidth, int percent, bool dimmed, Vector2 toPage, RomanceThought t, LessRebuffSettings settings, bool opinion, int column) =>
-            DrawValue(cell, numberWidth, PercentText(percent), percent != LessRebuffSettings.DefaultPercent, LessRebuffSettings.StepPercent(percent, -1) != percent,
-                LessRebuffSettings.StepPercent(percent, 1) != percent, dimmed, toPage, t, settings, opinion, column);
+        /// <summary>
+        /// Whether a colonist keeps none of the penalty's new ones: its limit is 0, or, where its thought also gives another
+        /// penalty on the page, that one's limit is, as the game keeps a memory only while both its limits allow it.
+        /// </summary>
+        internal static bool PenaltyOff(RomanceThought t, LessRebuffSettings settings, bool opinion)
+        {
+            if ((opinion ? settings.OpinionLimit(t) : settings.MoodLimit(t)) == 0)
+            {
+                return true;
+            }
+            RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
+            return other != null && (opinion ? settings.MoodLimit(other) : settings.OpinionLimit(other)) == 0;
+        }
 
         /// <summary>
-        /// Draws a value as "[-] 50% [+]": white where it differs from the game's own and gray where it doesn't, or dimmed,
-        /// with inactive buttons, where it does nothing. Its tooltip (see <see cref="CellTip"/>) starts with the full value if
-        /// that was cut short. <paramref name="toPage"/> takes the cell to the page's corner, for <see cref="LastButtons"/>.
+        /// Whether a strength or duration changes anything: all do but the opinion strength of a penalty that is off, as
+        /// each opinion penalty keeps the strength it started with. The game reads a mood strength, and a duration, from
+        /// the thought each time, so they still apply to the penalties colonists have.
+        /// </summary>
+        internal static bool ValueApplies(RomanceThought t, LessRebuffSettings settings, bool opinion, int column) =>
+            !(opinion && column == Strength && PenaltyOff(t, settings, opinion));
+
+        // A strength or duration, which [-] and [+] step as LessRebuffSettings.StepPercent does, and which is dimmed, with
+        // inactive buttons, where it changes nothing.
+        private static int PercentValue(Rect cell, float numberWidth, int percent, bool applies, Vector2 toPage, RomanceThought t, LessRebuffSettings settings, bool opinion, int column) =>
+            DrawValue(cell, numberWidth, PercentText(percent), percent != LessRebuffSettings.DefaultPercent, applies && LessRebuffSettings.StepPercent(percent, -1) != percent,
+                applies && LessRebuffSettings.StepPercent(percent, 1) != percent, !applies, toPage, t, settings, opinion, column);
+
+        /// <summary>
+        /// Draws a value as "[-] 50% [+]": white where it differs from the game's own and gray where it doesn't, or dimmed
+        /// where it doesn't apply now, with inactive buttons where they can't change it. Its tooltip (see
+        /// <see cref="CellTip"/>) starts with the full value if that was cut short. <paramref name="toPage"/> takes the cell
+        /// to the page's corner, for <see cref="LastButtons"/>.
         /// </summary>
         /// <returns>-1 if [-] was clicked, 1 if [+] was, or 0.</returns>
         private static int DrawValue(Rect cell, float numberWidth, string text, bool differs, bool canDown, bool canUp, bool dimmed, Vector2 toPage,
@@ -410,11 +435,11 @@ namespace LessRebuff
             lastButtons.Add(new Rect(plus.position + toPage, plus.size));
 
             int step = 0;
-            if (StepButton(minus, "-", canDown && !dimmed))
+            if (StepButton(minus, "-", canDown))
             {
                 step = -1;
             }
-            if (StepButton(plus, "+", canUp && !dimmed))
+            if (StepButton(plus, "+", canUp))
             {
                 step = 1;
             }
@@ -444,29 +469,36 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// A value's tooltip on the page: for a limit, the game's own; for a strength, the penalty's effect with the
-        /// settings and in the game, from the thought's first stage, which colonists get; for a duration, how many days it
-        /// lasts, likewise, or why the page has none where another penalty sets it. Null where the event's thought is
-        /// missing, or the first stage of a strength's.
+        /// A value's tooltip on the page: for a limit, the game's own, and where another penalty on the page comes from the
+        /// same thought, that both limits apply to it; for a strength, the penalty's effect with the settings and in the
+        /// game, from the thought's first stage, which colonists get; for a duration, how many days it lasts, likewise, or
+        /// why the page has none where another penalty sets it. While the penalty is off, a strength's and a duration's
+        /// say what they still apply to. Null where the event's thought is missing, or the first stage of a strength's.
         /// </summary>
         internal static string CellTip(RomanceThought t, LessRebuffSettings settings, bool opinion, int column)
         {
-            if ((opinion ? t.OpinionDef : t.MoodDef) == null)
+            ThoughtDef def = opinion ? t.OpinionDef : t.MoodDef;
+            if (def == null)
             {
                 return null;
             }
+            string tip;
             switch (column)
             {
                 case Limit:
-                    return "LessRebuff_LimitTip".Translate(LimitText(opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit));
+                    tip = "LessRebuff_LimitTip".Translate(LimitText(opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit));
+                    RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
+                    return other == null ? tip : tip + "\n\n" + (opinion ? "LessRebuff_LimitSharedMood_Desc" : "LessRebuff_LimitSharedOpinion_Desc").Translate(other.Label);
                 case Strength:
-                    float[] game = opinion ? t.VanillaOpinionOffsets : t.VanillaMoodEffects;
-                    if (game.Length == 0 || float.IsNaN(game[0]))
+                    ThoughtStage first = FirstStage(def);
+                    if (first == null)
                     {
                         return null;
                     }
+                    float game = t.VanillaValue(first, opinion);
                     int strength = opinion ? settings.OpinionStrength(t) : settings.MoodStrength(t);
-                    return (opinion ? "LessRebuff_OpinionStrengthTip" : "LessRebuff_MoodStrengthTip").Translate(Number(RomanceThoughts.Scaled(game[0], strength)), Number(game[0]));
+                    tip = (opinion ? "LessRebuff_OpinionStrengthTip" : "LessRebuff_MoodStrengthTip").Translate(Number(RomanceThoughts.Scaled(game, strength)), Number(game));
+                    break;
                 default:
                     if (!(opinion ? t.SetsOpinionDuration : t.SetsMoodDuration))
                     {
@@ -474,8 +506,14 @@ namespace LessRebuff
                     }
                     float days = opinion ? t.VanillaOpinionDays : t.VanillaMoodDays;
                     int duration = opinion ? settings.OpinionDuration(t) : settings.MoodDuration(t);
-                    return "LessRebuff_DurationTip".Translate(Number(RomanceThoughts.Scaled(days, duration)), Number(days));
+                    tip = "LessRebuff_DurationTip".Translate(Number(RomanceThoughts.Scaled(days, duration)), Number(days));
+                    break;
             }
+            if (!PenaltyOff(t, settings, opinion))
+            {
+                return tip;
+            }
+            return tip + "\n\n" + (ValueApplies(t, settings, opinion, column) ? "LessRebuff_OffExisting" : "LessRebuff_OffNothing").Translate();
         }
 
         /// <summary>The width of each value's column, on a page <paramref name="width"/> wide.</summary>
@@ -629,8 +667,7 @@ namespace LessRebuff
             ThoughtStage mood = FirstStage(t.MoodDef);
             if (mood != null)
             {
-                tip.Append(separator).Append("LessRebuff_MoodTip".Translate(StageLabel(mood.label), Number(FirstGameValue(t.VanillaMoodEffects, mood.baseMoodEffect)),
-                    Number(t.VanillaMoodDays)));
+                tip.Append(separator).Append("LessRebuff_MoodTip".Translate(StageLabel(mood.label), Number(t.VanillaValue(mood, false)), Number(t.VanillaMoodDays)));
                 separator = "\n";
             }
             ThoughtStage opinion = FirstStage(t.OpinionDef);
@@ -638,7 +675,7 @@ namespace LessRebuff
             {
                 // The Social tab shows a stage's `labelSocial` when it has one.
                 tip.Append(separator).Append("LessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label),
-                    Number(FirstGameValue(t.VanillaOpinionOffsets, opinion.baseOpinionOffset)), Number(t.VanillaOpinionDays)));
+                    Number(t.VanillaValue(opinion, true)), Number(t.VanillaOpinionDays)));
             }
             return tip.ToString();
         }
@@ -648,9 +685,6 @@ namespace LessRebuff
         /// its first stage is null, which the game allows (a colonist with such a thought gets no effect from it).
         /// </summary>
         private static ThoughtStage FirstStage(ThoughtDef def) => def == null || def.stages.NullOrEmpty() ? null : def.stages[0];
-
-        // The game's own value of a thought's first stage, as the mod recorded it, or the stage's own if it recorded none.
-        private static float FirstGameValue(float[] recorded, float current) => recorded.Length > 0 && !float.IsNaN(recorded[0]) ? recorded[0] : current;
 
         // A value in a tooltip. RimWorld runs in en-US, which writes these numbers as the invariant culture does.
         private static string Number(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
