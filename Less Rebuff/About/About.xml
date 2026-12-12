@@ -15,7 +15,7 @@
 		<!-- Dingo's original changes the same limits, so only one can run. -->
 		<li>Dingo.LessRebuff</li>
 	</incompatibleWith>
-	<description>Some nerfs to the mood effects of failed romance, now with settings.
+	<description>Tones down the mood effects of failed romance, with settings for each penalty.
 
 By default, each of these mood penalties applies once at most, instead of stacking:
 - Failed to romance someone.
