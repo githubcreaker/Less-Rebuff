@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Defs>
-  <!-- The romance events on the settings page, in its order, each with the game's thoughts whose limits it sets. A
-       defName names the event's limits in the settings file, so it must not change. Another mod can add events of its
-       own, or change or remove these with a patch: see "For mod authors" in the README. By default each mood penalty
-       applies once at most (1), and opinion penalties stack as in the game (-1 follows the game). -->
+  <!-- The romance events on the settings page, in its order, each with the game's thoughts whose limits, strengths and
+       durations it sets. A defName names the event's values in the settings file, so it must not change. Another mod
+       can add events of its own, or change or remove these with a patch: see "For mod authors" in the README. By
+       default each mood penalty applies once at most (1), and opinion penalties stack as in the game (-1 follows the
+       game). -->
 
   <LessRebuff.RomanceEventDef>
     <defName>Rebuffed</defName>

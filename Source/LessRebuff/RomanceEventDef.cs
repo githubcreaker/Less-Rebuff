@@ -8,9 +8,10 @@ namespace LessRebuff
     /// a patch. See "For mod authors" in the README.
     /// </summary>
     /// <remarks>
-    /// The <c>defName</c> names the event's limits in the settings file, so it must stay the same from one version to the
-    /// next; another mod's should start with something of its own, such as its name. The <c>label</c> is the event's name
-    /// on the page, and the <c>description</c>, if any, starts its tooltip. Both can be translated as any def's can.
+    /// The <c>defName</c> names the event's limits, strengths and durations in the settings file, so it must stay the
+    /// same from one version to the next; another mod's should start with something of its own, such as its name. The
+    /// <c>label</c> is the event's name on the page, and the <c>description</c>, if any, starts its tooltip. Both can
+    /// be translated as any def's can.
     /// The fields are read from XML; code reads them through the properties.
     /// </remarks>
     public class RomanceEventDef : Def

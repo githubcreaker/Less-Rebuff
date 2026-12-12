@@ -12,7 +12,9 @@ namespace LessRebuff
     /// </summary>
     public sealed class RomanceThought
     {
-        /// <summary>Names the event's limits in the settings file: its def's <c>defName</c>.</summary>
+        /// <summary>
+        /// Names the event's limits, strengths and durations in the settings file: its def's <c>defName</c>.
+        /// </summary>
         public readonly string key;
 
         /// <summary>
@@ -43,8 +45,8 @@ namespace LessRebuff
         /// <summary>The opinion limit for a player who hasn't set it, as <see cref="DefaultMoodLimit"/>.</summary>
         public int DefaultOpinionLimit { get; internal set; }
 
-        // The next four are set by RomanceThoughts.FindDefs on each load. Other mods can only read them; the in-game tests
-        // set them through InternalsVisibleTo.
+        // The next six are set by RomanceThoughts.FindDefs on each load. Other mods can only read them; the in-game
+        // tests set them through InternalsVisibleTo.
 
         /// <summary>The mood thought, found once the game has loaded its defs; null if the event sets none or the game has none.</summary>
         public ThoughtDef MoodDef { get; internal set; }
@@ -416,7 +418,7 @@ namespace LessRebuff
             deferred = null;
             if (settings == null)
             {
-                Log.Error("[Less Rebuff] The mod's settings weren't loaded, so the game's own limits are left as they are.");
+                Log.Error("[Less Rebuff] The mod's settings weren't loaded, so the game's own limits, strengths and durations are left as they are.");
                 return;
             }
             Apply(settings);

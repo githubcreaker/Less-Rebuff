@@ -18,13 +18,16 @@ namespace LRTest
 {
     /// <summary>
     /// In-game tests for Less Rebuff. Inert unless the game is started with -lrtest=main, reload, language, addon,
-    /// addon-off or addon-on. main starts with no settings file and leaves one for reload, which checks that the game
-    /// applied it at startup. language checks the same after a change of language, which makes the game load all its
-    /// defs again (see <see cref="LRLanguageSwitch"/>). The add-on scenarios run with the test add-on (Tests/InGame/AddOn),
-    /// which declares events of its own and changes one of the mod's, then without it, then with it again: the
-    /// add-on's settings must come back (see <see cref="AddOnChecks"/>).
+    /// addon-off, addon-on or addon-language. main starts with no settings file and leaves one for reload, which checks
+    /// that the game applied it at startup. language checks the same after a change of language, which makes the game
+    /// load all its defs again (see <see cref="LRLanguageSwitch"/>). The add-on scenarios run with the test add-on
+    /// (Tests/InGame/AddOn), which declares events of its own and changes one of the mod's, then without it, then with
+    /// it again, and last with it after a change of language: the add-on's settings must come back (see <see
+    /// cref="AddOnChecks"/>).
     /// Each check is logged as "[LRTEST] PASS ..." or, as a warning, "[LRTEST] FAIL ...", then one "[LRTEST] RESULT"
-    /// line, and the game quits. Started with -Headless, the game draws no UI, so main skips the settings window checks.
+    /// line, and the game quits. Started with -Headless, the game draws no UI, so main skips the settings window
+    /// checks, and addon the page checks with the add-on's events and dev mode's hot reload, which waits for its
+    /// loading screen.
     /// </summary>
     public class LRTestComponent : GameComponent
     {
@@ -2938,7 +2941,8 @@ namespace LRTest
     /// <summary>
     /// For -lrtest=main: changes the Rebuffed thoughts late in startup, as another mod's startup code can: the mood
     /// thought's limit and effect in a callback it defers with ExecuteWhenFinished, the opinion thought's limit and
-    /// duration in a long event it queues. Both run after every mod's startup code. LRTestComponent.LateChangeChecks checks what Less Rebuff makes of them.
+    /// duration in a long event it queues. Both run after every mod's startup code. LRTestComponent.LateChangeChecks
+    /// checks what Less Rebuff makes of them.
     /// </summary>
     [StaticConstructorOnStartup]
     public static class LRLateChange
