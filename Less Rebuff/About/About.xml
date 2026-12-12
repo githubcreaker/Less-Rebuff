@@ -29,7 +29,7 @@ Settings (Options > Mod options > Less Rebuff): for each of the six, how many of
 
 Other mods can add their own romance events to the settings, in XML alone: see the source's README.
 
-This continues Less Rebuff for RimWorld 1.7 with settings. It replaces Dingo's version (Dingo.LessRebuff), so don't run both. It's safe to add to or remove from a game in progress: it saves nothing in your save.
+This continues Less Rebuff for RimWorld 1.7 with settings. It replaces Dingo's version (Dingo.LessRebuff), so don't run both. It's safe to add to or remove from a game in progress: its settings aren't kept in your save. Opinion penalties colonists already have keep, in the save, the strength they started with until they wear off.
 
 Source: https://github.com/githubcreaker/Less-Rebuff
 

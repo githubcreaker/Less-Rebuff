@@ -137,11 +137,22 @@ namespace LessRebuff
 
         private static float Current(ThoughtStage stage, bool opinion) => opinion ? stage.baseOpinionOffset : stage.baseMoodEffect;
 
-        // Whether the event sets its mood or opinion thought's duration. A thought lasts as long for every penalty it
-        // gives, so one that gives two penalties on the page, as one thought with both a mood effect and an opinion
-        // offset can, has its duration set by the first of them only.
-        internal bool SetsMoodDuration { get; set; }
-        internal bool SetsOpinionDuration { get; set; }
+        /// <summary>
+        /// Whether the event's mood penalty sets its thought's duration. A thought lasts as long for every penalty it gives,
+        /// so one that gives two penalties on the page, as one thought with both a mood effect and an opinion offset can,
+        /// has its duration set by the first of them only. <see cref="LessRebuffSettings.MoodDurationInEffect"/> gives the
+        /// duration in effect.
+        /// </summary>
+        public bool SetsMoodDuration { get; internal set; }
+
+        /// <summary>Whether the event's opinion penalty sets its thought's duration, as <see cref="SetsMoodDuration"/>.</summary>
+        public bool SetsOpinionDuration { get; internal set; }
+
+        // The penalty on the page that sets the duration of the event's mood or opinion thought: the first that the thought
+        // gives, of this event or an earlier one; this event's own where the game has no such thought. Set by
+        // RomanceThoughts.FindDefs.
+        internal (RomanceThought Event, bool Opinion) MoodDurationSetBy { get; set; }
+        internal (RomanceThought Event, bool Opinion) OpinionDurationSetBy { get; set; }
 
         internal RomanceThought(RomanceEventDef def, string moodDefName, string opinionDefName, int defaultMoodLimit, int defaultOpinionLimit)
         {
@@ -151,6 +162,8 @@ namespace LessRebuff
             this.opinionDefName = opinionDefName;
             DefaultMoodLimit = defaultMoodLimit;
             DefaultOpinionLimit = defaultOpinionLimit;
+            MoodDurationSetBy = (this, false);
+            OpinionDurationSetBy = (this, true);
         }
     }
 
@@ -206,11 +219,12 @@ namespace LessRebuff
 
         private static bool defsFound;
 
-        // Set each time the game resolves its defs, cleared once the mod has applied its limits to them.
+        // Set each time the game loads its defs, as it reads the mod's own def, and cleared once the mod has applied its
+        // limits to them.
         private static bool applyPending;
 
-        // The settings Apply was given while a load was under way, before OnDefsLoaded recorded the game's values, which
-        // applies them then.
+        // The settings Apply was given before or while the game loaded its defs, before OnDefsLoaded recorded the game's
+        // values, which applies them then.
         private static LessRebuffSettings deferred;
 
         /// <summary>
@@ -233,7 +247,7 @@ namespace LessRebuff
             Dictionary<ThoughtDef, RomanceEventDef> opinionOwners = new Dictionary<ThoughtDef, RomanceEventDef>();
             // A thought lasts as long for each penalty it gives, so its duration is set by the first penalty on the page
             // that it gives: as mood or opinion, of this event or an earlier one.
-            HashSet<ThoughtDef> durations = new HashSet<ThoughtDef>();
+            Dictionary<ThoughtDef, (RomanceThought, bool)> durations = new Dictionary<ThoughtDef, (RomanceThought, bool)>();
             List<RomanceEventDef> defs = DefDatabase<RomanceEventDef>.AllDefsListForReading;
             string own = LessRebuffMod.PackageId;
             static bool Own(RomanceEventDef d, string own) => d.modContentPack != null && d.modContentPack.PackageId == own;
@@ -261,10 +275,12 @@ namespace LessRebuff
                     VanillaMoodLimit = moodDef?.stackLimit ?? 0,
                     VanillaOpinionLimit = opinionDef?.stackLimitForSameOtherPawn ?? 0,
                     VanillaMoodDays = moodDef?.durationDays ?? 0f,
-                    VanillaOpinionDays = opinionDef?.durationDays ?? 0f,
-                    SetsMoodDuration = moodDef != null && durations.Add(moodDef),
-                    SetsOpinionDuration = opinionDef != null && durations.Add(opinionDef)
+                    VanillaOpinionDays = opinionDef?.durationDays ?? 0f
                 };
+                t.MoodDurationSetBy = DurationSetter(durations, moodDef, (t, false));
+                t.OpinionDurationSetBy = DurationSetter(durations, opinionDef, (t, true));
+                t.SetsMoodDuration = moodDef != null && t.MoodDurationSetBy == (t, false);
+                t.SetsOpinionDuration = opinionDef != null && t.OpinionDurationSetBy == (t, true);
                 t.RecordVanillaValues();
                 all.Add(t);
                 byKey.Add(t.key, t);
@@ -277,10 +293,23 @@ namespace LessRebuff
             }
         }
 
+        // The penalty that sets a thought's duration: the first on the page that the thought gives, which is this one if no
+        // earlier one does; this one where the game has no such thought.
+        private static (RomanceThought, bool) DurationSetter(Dictionary<ThoughtDef, (RomanceThought, bool)> setters, ThoughtDef def, (RomanceThought, bool) penalty)
+        {
+            if (def == null)
+            {
+                return penalty;
+            }
+            setters.TryAdd(def, penalty);
+            return setters[def];
+        }
+
         /// <summary>
         /// The thought an event names, if the event is to set its limit: then it is in <paramref name="owners"/>, and
-        /// in <paramref name="found"/> if the game has it. Null, with a warning, if it isn't a memory or an earlier event
-        /// sets it; and the name, with a warning, if the game doesn't have it, so the page can say so.
+        /// in <paramref name="found"/> if the game has it. Null, with a warning, if it isn't a memory, if it is to be an
+        /// opinion thought and isn't social, or if an earlier event sets it; and the name, with a warning, if the game
+        /// doesn't have it, so the page can say so.
         /// </summary>
         private static string Claim(RomanceEventDef def, string name, bool opinion, Dictionary<ThoughtDef, RomanceEventDef> owners, out ThoughtDef found)
         {
@@ -300,6 +329,13 @@ namespace LessRebuff
             if (!thought.IsMemory)
             {
                 Warn(name + ", the " + kind + " thought of the romance event " + def.defName + ", isn't a memory, whose limits are the ones this mod sets, so the event leaves it alone.");
+                return null;
+            }
+            // Only a social thought gives an opinion of someone. The per-person limit applies to any memory about someone,
+            // so set on a mood thought, it would cap or turn off that thought's mood penalties instead.
+            if (opinion && !thought.IsSocial)
+            {
+                Warn(name + ", the opinion thought of the romance event " + def.defName + ", isn't a social thought, the only kind that gives an opinion of someone, so the event leaves it alone.");
                 return null;
             }
             if (owners.TryGetValue(thought, out RomanceEventDef owner))
@@ -332,6 +368,15 @@ namespace LessRebuff
                 Log.Warning("[Less Rebuff] " + text);
             }
         }
+
+        /// <summary>
+        /// Called by <see cref="LessRebuffDef"/> each time the game reads it from the XML, early in each load of the defs:
+        /// settings applied from then on wait until the load is done (see <see cref="Apply"/>). The game is loaded
+        /// throughout a hot reload, which gives the thoughts their values from the XML again before it resolves any def, so
+        /// waiting for <see cref="QueueOnDefsLoaded"/> would be too late: settings applied in between, as from another
+        /// mod's def, would be recorded as the game's own values, and applied to them again.
+        /// </summary>
+        internal static void OnDefRead() => applyPending = true;
 
         /// <summary>
         /// Called by <see cref="LessRebuffDef"/> each time the game resolves its defs, while it loads them: at startup,
@@ -378,15 +423,21 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// Gives every event's thoughts the settings' limits, effects and durations. While the game is loading its defs,
-        /// until the mod has recorded the game's values for that load (see <see cref="OnDefsLoaded"/>), it keeps the
-        /// settings and gives them then: other mods' startup code can still change the thoughts until that is done, so
-        /// the mod records their values after it, and values given before would be recorded as the game's own.
+        /// Gives every event's thoughts the settings' limits, effects and durations. Before the game has loaded its defs, as
+        /// from a mod's constructor, and while it loads them, from when it reads the mod's own def (see
+        /// <see cref="OnDefRead"/>) until the mod has recorded the game's values for that load (see
+        /// <see cref="OnDefsLoaded"/>), it keeps the settings and gives them then, in place of the player's, for that load:
+        /// there are no thoughts to give them to before, other mods' startup code can still change the thoughts until that
+        /// is done, so the mod records their values after it, and values given before would be recorded as the game's own.
+        /// The last settings given that way are the ones given.
         /// </summary>
         public static void Apply(LessRebuffSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
-            if (applyPending)
+            // Pending from when the game reads the mod's def in any load, including a hot reload, during which the game
+            // stays loaded. Not loaded: before the first load, and from the start of a change of language, which clears
+            // every def.
+            if (applyPending || !PlayDataLoader.Loaded)
             {
                 deferred = settings;
                 return;

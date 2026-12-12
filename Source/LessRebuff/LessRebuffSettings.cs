@@ -127,11 +127,35 @@ namespace LessRebuff
         /// <summary>How strong the event's opinion penalty is, as a percentage of the game's own opinion offset.</summary>
         public int OpinionStrength(RomanceThought t) => Percent(opinionStrengths, t);
 
-        /// <summary>How long the event's mood penalty lasts, as a percentage of the game's own duration.</summary>
+        /// <summary>
+        /// The duration set for the event's mood penalty, as a percentage of the game's own. It applies where the penalty
+        /// sets its thought's duration (<see cref="RomanceThought.SetsMoodDuration"/>); <see cref="MoodDurationInEffect"/>
+        /// gives the one in effect.
+        /// </summary>
         public int MoodDuration(RomanceThought t) => Percent(moodDurations, t);
 
-        /// <summary>How long the event's opinion penalty lasts, as a percentage of the game's own duration.</summary>
+        /// <summary>The duration set for the event's opinion penalty, as <see cref="MoodDuration"/>.</summary>
         public int OpinionDuration(RomanceThought t) => Percent(opinionDurations, t);
+
+        /// <summary>
+        /// How long the event's mood penalty lasts, as a percentage of the game's own duration: its own setting
+        /// (<see cref="MoodDuration"/>) where it sets its thought's duration, or else that of the penalty on the page that
+        /// does, as a thought lasts as long for every penalty it gives.
+        /// </summary>
+        public int MoodDurationInEffect(RomanceThought t)
+        {
+            ArgumentNullException.ThrowIfNull(t);
+            return DurationOf(t.MoodDurationSetBy);
+        }
+
+        /// <summary>How long the event's opinion penalty lasts, as <see cref="MoodDurationInEffect"/>.</summary>
+        public int OpinionDurationInEffect(RomanceThought t)
+        {
+            ArgumentNullException.ThrowIfNull(t);
+            return DurationOf(t.OpinionDurationSetBy);
+        }
+
+        private int DurationOf((RomanceThought Event, bool Opinion) penalty) => penalty.Opinion ? OpinionDuration(penalty.Event) : MoodDuration(penalty.Event);
 
         /// <summary>
         /// Sets how strong the event's mood penalty is: <see cref="LowestPercent"/> to <see cref="HighestPercent"/> is kept,

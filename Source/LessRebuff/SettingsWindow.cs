@@ -288,7 +288,7 @@ namespace LessRebuff
         /// One penalty's row: its name, then its limit, strength and duration, or "not in this game" where the game lacks
         /// the thought the event names. While the penalty is off (see <see cref="PenaltyOff"/>), an opinion strength does
         /// nothing, and is dimmed, with inactive buttons; a mood strength and a duration still apply to the penalties
-        /// colonists have. A limit that another penalty's limit of 0 turns off is dimmed, its buttons still active.
+        /// colonists have. A limit that the thought's other limit of 0 turns off is dimmed, its buttons still active.
         /// </summary>
         /// <returns>Whether a button changed a value.</returns>
         private static bool PenaltyRow(Rect row, Table table, RomanceThought t, bool opinion, LessRebuffSettings settings, float numberWidth, Vector2 toPage)
@@ -390,8 +390,9 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// Whether a colonist keeps none of the penalty's new ones: its limit is 0, or, where its thought also gives another
-        /// penalty on the page, that one's limit is, as the game keeps a memory only while both its limits allow it.
+        /// Whether a colonist keeps none of the penalty's new ones: its limit is 0, or the thought's other limit is, as the
+        /// game keeps a memory only while both its limits allow it. That is the limit of another penalty on the page, where
+        /// the thought also gives one, or else the thought's own, as the game or another mod sets it.
         /// </summary>
         internal static bool PenaltyOff(RomanceThought t, LessRebuffSettings settings, bool opinion)
         {
@@ -400,8 +401,21 @@ namespace LessRebuff
                 return true;
             }
             RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
-            return other != null && (opinion ? settings.MoodLimit(other) : settings.OpinionLimit(other)) == 0;
+            if (other != null)
+            {
+                return (opinion ? settings.MoodLimit(other) : settings.OpinionLimit(other)) == 0;
+            }
+            return OwnOtherLimit(opinion ? t.OpinionDef : t.MoodDef, opinion) == 0;
         }
+
+        // The thought's other limit, which no penalty on the page sets: for an opinion thought, how many of it a colonist
+        // can have from anyone (`stackLimit`); for a mood thought, about the same person (`stackLimitForSameOtherPawn`).
+        // Null where the game has no such thought.
+        private static int? OwnOtherLimit(ThoughtDef def, bool opinion) => def == null ? null : opinion ? def.stackLimit : def.stackLimitForSameOtherPawn;
+
+        // Whether the game counts the per-person limit for each stage of the thought on its own: it does unless the stages
+        // stack, and it shows only where the thought has more than one.
+        private static bool CountsStagesApart(ThoughtDef def) => !def.stagesStack && def.stages != null && def.stages.Count(stage => stage != null) > 1;
 
         /// <summary>
         /// Whether a strength or duration changes anything: all do but the opinion strength of a penalty that is off, as
@@ -469,11 +483,14 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// A value's tooltip on the page: for a limit, the game's own, and where another penalty on the page comes from the
-        /// same thought, that both limits apply to it; for a strength, the penalty's effect with the settings and in the
-        /// game, from the thought's first stage, which colonists get; for a duration, how many days it lasts, likewise, or
-        /// why the page has none where another penalty sets it. While the penalty is off, a strength's and a duration's
-        /// say what they still apply to. Null where the event's thought is missing, or the first stage of a strength's.
+        /// A value's tooltip on the page: for a limit, the game's own; where another penalty on the page comes from the same
+        /// thought, that both limits apply to it, or else where the thought's own other limit is 0, that it keeps none; and
+        /// for an opinion limit whose thought's stages don't stack, that it counts each stage on its own. For a strength,
+        /// the penalty's effect with the settings and in the game, from the thought's first stage, the only one the game's
+        /// own romance thoughts have, saying so where the thought has more, and for an opinion penalty that isn't whole,
+        /// that the game rounds it; for a duration, how many days it lasts, likewise, or why the page has none where
+        /// another penalty sets it. While the penalty is off, a strength's and a duration's say what they still apply to.
+        /// Null where the event's thought is missing, or the first stage of a strength's.
         /// </summary>
         internal static string CellTip(RomanceThought t, LessRebuffSettings settings, bool opinion, int column)
         {
@@ -488,7 +505,19 @@ namespace LessRebuff
                 case Limit:
                     tip = "LessRebuff_LimitTip".Translate(LimitText(opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit));
                     RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
-                    return other == null ? tip : tip + "\n\n" + (opinion ? "LessRebuff_LimitSharedMood_Desc" : "LessRebuff_LimitSharedOpinion_Desc").Translate(other.Label);
+                    if (other != null)
+                    {
+                        tip += "\n\n" + (opinion ? "LessRebuff_LimitSharedMood_Desc" : "LessRebuff_LimitSharedOpinion_Desc").Translate(other.Label);
+                    }
+                    else if (OwnOtherLimit(def, opinion) == 0)
+                    {
+                        tip += "\n\n" + (opinion ? "LessRebuff_ThoughtOffAnyone_Desc" : "LessRebuff_ThoughtOffPerPerson_Desc").Translate();
+                    }
+                    if (opinion && CountsStagesApart(def))
+                    {
+                        tip += "\n\n" + "LessRebuff_LimitPerStage_Desc".Translate();
+                    }
+                    return tip;
                 case Strength:
                     ThoughtStage first = FirstStage(def);
                     if (first == null)
@@ -497,7 +526,17 @@ namespace LessRebuff
                     }
                     float game = t.VanillaValue(first, opinion);
                     int strength = opinion ? settings.OpinionStrength(t) : settings.MoodStrength(t);
-                    tip = (opinion ? "LessRebuff_OpinionStrengthTip" : "LessRebuff_MoodStrengthTip").Translate(Number(RomanceThoughts.Scaled(game, strength)), Number(game));
+                    float scaled = RomanceThoughts.Scaled(game, strength);
+                    tip = (opinion ? "LessRebuff_OpinionStrengthTip" : "LessRebuff_MoodStrengthTip").Translate(Number(scaled), Number(game));
+                    int stages = def.stages.Count(stage => stage != null);
+                    if (stages > 1)
+                    {
+                        tip += "\n\n" + "LessRebuff_FirstStage_Desc".Translate(stages);
+                    }
+                    if (opinion && !Mathf.Approximately(scaled, Mathf.Round(scaled)))
+                    {
+                        tip += "\n\n" + "LessRebuff_OpinionRounded_Desc".Translate();
+                    }
                     break;
                 default:
                     if (!(opinion ? t.SetsOpinionDuration : t.SetsMoodDuration))

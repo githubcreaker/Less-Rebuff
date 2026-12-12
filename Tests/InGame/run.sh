@@ -55,6 +55,39 @@ esac
 # Recent macOS has its own timeout. GNU's, from coreutils, also works; some installs name it gtimeout, as MacPorts does.
 TIMEOUT_BIN=$(command -v timeout || command -v gtimeout) ||
   die "timeout was not found. Recent macOS has its own; on older versions, install GNU's: brew install coreutils"
+
+# One run at a time for this install, this log folder and this tests' folder: two at once would share the test mods, the
+# logs or the tests' folder, where the logs' backup is, and one's cleanup would undo the other's run, or put its logs
+# back in place of the other's. Each lock is a folder, which mkdir makes only if it isn't there, holding the run's
+# process ID; the run removes it as it ends. Taken before the checks below, so that two runs started together can't
+# both pass them.
+mkdir -p "$WORK" || die "couldn't make the tests' folder, $WORK; set LR_TEST_DIR to another folder."
+LOCKS=("$RIMWORLD_DIR/.lrtest-lock" "$LOG_DIR/.lrtest-lock" "$WORK/.lrtest-lock")
+held_locks=()
+# Invoked by the EXIT trap below and by cleanup, which shellcheck doesn't see.
+# shellcheck disable=SC2329
+release_locks() {
+  local lock
+  for lock in ${held_locks[@]+"${held_locks[@]}"}; do
+    rm -f "$lock/pid"
+    rmdir "$lock" || echo "run.sh: couldn't remove the lock $lock; delete it" >&2
+  done
+  held_locks=()
+}
+trap release_locks EXIT
+trap 'exit 130' INT TERM
+for lock in "${LOCKS[@]}"; do
+  if ! mkdir "$lock" 2>/dev/null; then
+    pid=$(cat "$lock/pid" 2>/dev/null || true)
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      die "another run of the tests (process $pid) is using this install, its log folder or the tests' folder, $WORK; wait for it to end."
+    fi
+    die "$lock is there: a run that didn't finish left it${pid:+ (process $pid, no longer running)}, or one is starting. Make sure no run is going, then delete it."
+  fi
+  held_locks+=("$lock")
+  echo "$$" >"$lock/pid"
+done
+
 if pgrep -x RimWorld >/dev/null; then
   die "RimWorld is running; quit it first."
 fi
@@ -81,16 +114,19 @@ echo "Building the mod and the harness"
 # The harness references the mod's project, so this builds both, and the property reaches both.
 dotnet build "$ROOT/Tests/InGame/Harness" -c Release --disable-build-servers -nologo -v quiet "-p:RimWorldManagedDir=$MANAGED_DIR/"
 
-# Every launch of the game rotates Player.log into Player-prev.log: keep both, and put them back at the end.
+# Every launch of the game rotates Player.log into Player-prev.log: keep both, and put them back at the end. The run
+# remembers which there were, and deletes a log at the end only if there was none before.
 mkdir -p "$BACKUP" "$RESULTS"
 rm -f "$RESULTS/settings-window.png" "$RESULTS/settings-window-long-texts.png" "$RESULTS/settings-window-addon.png"
+saved_logs=()
 for f in Player.log Player-prev.log; do
   if [ -e "$LOG_DIR/$f" ]; then
     cp -p "$LOG_DIR/$f" "$BACKUP/$f"
+    saved_logs+=("$f")
   fi
 done
 
-# Invoked by the EXIT trap below, which shellcheck doesn't see.
+# Invoked by the EXIT trap below, which shellcheck doesn't see. Releases the locks last.
 # shellcheck disable=SC2329
 cleanup() {
   local status=$? restored=1 parked_back=1 f
@@ -111,11 +147,10 @@ cleanup() {
     fi
   fi
   for f in Player.log Player-prev.log; do
-    if [ -e "$BACKUP/$f" ]; then
-      cp -p "$BACKUP/$f" "$LOG_DIR/$f" || restored=0
-    else
-      rm -f "$LOG_DIR/$f"
-    fi
+    case " ${saved_logs[*]-} " in
+      *" $f "*) cp -p "$BACKUP/$f" "$LOG_DIR/$f" || restored=0 ;;
+      *) rm -f "$LOG_DIR/$f" ;;
+    esac
   done
   if [ "$restored" = 1 ]; then
     rm -rf "$BACKUP"
@@ -123,10 +158,10 @@ cleanup() {
     echo "run.sh: couldn't put RimWorld's logs back; they are in $BACKUP" >&2
     status=1
   fi
+  release_locks
   exit "$status"
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM
 
 if [ ${#to_park[@]} -gt 0 ]; then
   mkdir -p "$PARKED"
@@ -226,7 +261,12 @@ for scenario in "${SCENARIOS[@]}"; do
     problems+=("the game exited with status $game_status")
   fi
   case "$result" in
-    "[LRTEST] RESULT PASS "*) ;;
+    "[LRTEST] RESULT PASS "*)
+      # A scenario that made no check tests nothing, as one whose checks were all skipped would.
+      if ! [[ $result =~ \ checks=([0-9]+) ]] || [ "${BASH_REMATCH[1]}" -eq 0 ]; then
+        problems+=("no checks ran")
+      fi
+      ;;
     "") problems+=("no RESULT line") ;;
     *) problems+=("${result#\[LRTEST\] }") ;;
   esac

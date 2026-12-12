@@ -48,6 +48,16 @@
     <defaultMoodLimit>0</defaultMoodLimit>
   </LessRebuff.RomanceEventDef>
 
+  <!-- Its opinion thought is a mood thought, which gives no opinion of anyone: an opinion limit there would cap the mood
+       penalties about each person instead, so with this default of 0, the Snubbed event's would go. The event is
+       left out, with no thought left to set. -->
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+    <defName>LRTest_NotSocial</defName>
+    <label>not social (test)</label>
+    <opinionThought>LRTest_SnubbedMood</opinionThought>
+    <defaultOpinionLimit>0</defaultOpinionLimit>
+  </LessRebuff.RomanceEventDef>
+
   <!-- Names no thought, so it's left out. -->
   <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
     <defName>LRTest_Empty</defName>
