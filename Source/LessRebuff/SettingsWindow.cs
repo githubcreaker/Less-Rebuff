@@ -10,10 +10,10 @@ using Verse;
 namespace LessRebuff
 {
     /// <summary>
-    /// The settings page (Options > Mod options > Less Rebuff): preset buttons, then a table with a block for each romance
-    /// event: its name, beside a row for its mood penalty and one for its opinion penalty, each with how many of it a
-    /// colonist can have at once, how strong it is and how long it lasts. The rows scroll if they don't all fit. A change
-    /// applies to the game at once.
+    /// The settings page (Options > Mod options > Less Rebuff (Configurable)): preset buttons, then a table with a
+    /// block for each romance event: its name, beside a row for its mood penalty and one for its opinion penalty, each
+    /// with how many of it a colonist can have at once, how strong it is and how long it lasts. The rows scroll if they
+    /// don't all fit. A change applies to the game at once.
     /// </summary>
     public static class SettingsWindow
     {

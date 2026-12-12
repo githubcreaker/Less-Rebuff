@@ -105,7 +105,7 @@ to_park=()
 for about in "$MODS"/*/About/About.xml; do
   [ -f "$about" ] || continue
   dir=${about%/About/About.xml}
-  if LC_ALL=C grep -q -i -E '<packageId>[[:space:]]*githubcreaker\.LessRebuff[[:space:]]*</packageId>' "$about"; then
+  if LC_ALL=C grep -q -i -E '<packageId>[[:space:]]*githubcreaker\.LessRebuffConfigurable[[:space:]]*</packageId>' "$about"; then
     to_park+=("${dir##*/}")
   fi
 done
@@ -234,7 +234,7 @@ for scenario in "${SCENARIOS[@]}"; do
   esac
   # The test add-on, where a scenario has it, comes first in the list: the game loads the mods in that order, and
   # Less Rebuff must list its own events first whatever the order.
-  mods="githubcreaker.LessRebuff,lrtest.harness"
+  mods="githubcreaker.LessRebuffConfigurable,lrtest.harness"
   case "$scenario" in
     addon | addon-on | addon-language) mods="lrtest.addon,$mods" ;;
   esac

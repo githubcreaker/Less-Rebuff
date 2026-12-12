@@ -1008,7 +1008,7 @@ namespace LRTest
         // main, LateChangeChecks too.
         private void StartupChecks()
         {
-            ModContentPack mod = LoadedModManager.RunningModsListForReading.FirstOrDefault(m => m.PackageId == "githubcreaker.lessrebuff");
+            ModContentPack mod = LoadedModManager.RunningModsListForReading.FirstOrDefault(m => m.PackageId == "githubcreaker.lessrebuffconfigurable");
             if (!Check(mod != null, "Less Rebuff is among the running mods"))
             {
                 throw new Exception("Less Rebuff is not loaded");
@@ -2415,7 +2415,7 @@ namespace LRTest
                 "as the change of language's load ended, before the mod applied its settings, the events it gave held the thoughts the game had just loaded, not the last load's",
                 string.Join("; ", loads.Select((l, i) => "load " + (i + 1) + ": " + l.Detail)));
             ModContentPack kept = LoadedModManager.GetMod<LessRebuffMod>().Content;
-            ModContentPack running = LoadedModManager.RunningModsListForReading.FirstOrDefault(m => m.PackageId == "githubcreaker.lessrebuff");
+            ModContentPack running = LoadedModManager.RunningModsListForReading.FirstOrDefault(m => m.PackageId == "githubcreaker.lessrebuffconfigurable");
             Check(running != null && running != kept,
                 "the game made new content packs for the mods, and Less Rebuff's mod object kept the one it was made with",
                 "running " + running + ", the mod object's " + kept);
@@ -2461,7 +2461,7 @@ namespace LRTest
             }
 
             List<ModContentPack> mods = LoadedModManager.RunningModsListForReading;
-            int addOn = mods.FindIndex(m => m.PackageId == "lrtest.addon"), lessRebuff = mods.FindIndex(m => m.PackageId == "githubcreaker.lessrebuff");
+            int addOn = mods.FindIndex(m => m.PackageId == "lrtest.addon"), lessRebuff = mods.FindIndex(m => m.PackageId == "githubcreaker.lessrebuffconfigurable");
             Check(addOn >= 0 && addOn < lessRebuff, "the test add-on is loaded, before Less Rebuff", "add-on at " + addOn + ", Less Rebuff at " + lessRebuff);
             string[] keys = RomanceThoughts.All.Select(t => t.key).ToArray();
             string[] addOnKeys = { "LRTest_Jilted", "LRTest_Snubbed", "LRTest_Copycat", "LRTest_Spurned" };

@@ -21,7 +21,8 @@ namespace LessRebuff
             Settings = GetSettings<LessRebuffSettings>();
         }
 
-        public override string SettingsCategory() => "Less Rebuff";
+        /// <summary>The mod's name in Options > Mod options, and the title of its settings window.</summary>
+        public override string SettingsCategory() => "Less Rebuff (Configurable)";
 
         public override void DoSettingsWindowContents(Rect inRect) => SettingsWindow.Draw(inRect, Settings);
 

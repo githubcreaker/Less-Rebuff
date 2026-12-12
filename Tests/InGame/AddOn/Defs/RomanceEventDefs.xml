@@ -4,7 +4,7 @@
        the game skips each one before it looks up its type, so it logs no error. -->
 
   <!-- With no defaults, it follows the game's own limits until the player changes them. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
     <defName>LRTest_Jilted</defName>
     <label>jilted (test)</label>
     <description>A test event from Less Rebuff's test add-on.</description>
@@ -13,7 +13,7 @@
   </LessRebuff.RomanceEventDef>
 
   <!-- Mood only, with a default of its own, and no description: its tooltip has only the thought's line. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
     <defName>LRTest_Snubbed</defName>
     <label>snubbed (test)</label>
     <moodThought>LRTest_SnubbedMood</moodThought>
@@ -23,7 +23,7 @@
   <!-- Mistakes Less Rebuff warns about. This one names a mood thought that BrokeUp already sets, which stays BrokeUp's,
        an opinion thought the game doesn't have, which the page shows as "not in this game", and a default below -1,
        which follows the game. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
     <defName>LRTest_Copycat</defName>
     <label>copycat (test)</label>
     <moodThought>BrokeUpWithMeMood</moodThought>
@@ -32,7 +32,7 @@
   </LessRebuff.RomanceEventDef>
 
   <!-- One thought for both sides, in two stages: see LRTest_Spurned in ThoughtDefs.xml. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
     <defName>LRTest_Spurned</defName>
     <label>spurned (test)</label>
     <moodThought>LRTest_Spurned</moodThought>
@@ -41,7 +41,7 @@
 
   <!-- Naked is a situational thought, not a memory, so this event has no thought left to set and is left out. Its
        default of 0 would show if the mod set Naked's limit anyway. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
     <defName>LRTest_NotMemory</defName>
     <label>not a memory (test)</label>
     <moodThought>Naked</moodThought>
@@ -51,7 +51,7 @@
   <!-- Its opinion thought is a mood thought, which gives no opinion of anyone: an opinion limit there would cap the mood
        penalties about each person instead, so with this default of 0, the Snubbed event's would go. The event is
        left out, with no thought left to set. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
     <defName>LRTest_NotSocial</defName>
     <label>not social (test)</label>
     <opinionThought>LRTest_SnubbedMood</opinionThought>
@@ -59,7 +59,7 @@
   </LessRebuff.RomanceEventDef>
 
   <!-- Names no thought, so it's left out. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
     <defName>LRTest_Empty</defName>
     <label>empty (test)</label>
   </LessRebuff.RomanceEventDef>

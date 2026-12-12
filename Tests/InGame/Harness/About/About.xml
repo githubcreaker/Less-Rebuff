@@ -8,12 +8,12 @@
   </supportedVersions>
   <modDependencies>
     <li>
-      <packageId>githubcreaker.LessRebuff</packageId>
+      <packageId>githubcreaker.LessRebuffConfigurable</packageId>
       <displayName>Less Rebuff (Configurable)</displayName>
     </li>
   </modDependencies>
   <loadAfter>
-    <li>githubcreaker.LessRebuff</li>
+    <li>githubcreaker.LessRebuffConfigurable</li>
   </loadAfter>
   <description>In-game tests for Less Rebuff (Tests/InGame in its repository). Does nothing unless RimWorld is started with -lrtest=&lt;scenario&gt;.</description>
 </ModMetaData>

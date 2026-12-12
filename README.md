@@ -11,11 +11,11 @@ By default, each of these mood penalties applies once at most, instead of stacki
 - Someone divorced me.
 - Someone rejected my marriage proposal.
 
-This continues [Less Rebuff](https://github.com/DingoDjango/Less-Rebuff) by KapTaiN_KaVerN and Dingo ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=774543761)), which does the same with an XML patch and has no settings. It replaces that mod (`Dingo.LessRebuff`), so don't run both.
+This continues [Less Rebuff](https://github.com/DingoDjango/Less-Rebuff) by KapTaiN_KaVerN and Dingo ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=774543761)), which does the same with an XML patch and has no settings. It replaces that mod (`Dingo.LessRebuff`). Don't run both. The game loads them together with only a warning, but this mod reads each limit after other mods' patches, so the Vanilla preset would keep that mod's limit of 1 on mood penalties instead of the game's own.
 
 ## Settings
 
-Options > Mod options > Less Rebuff shows each event above, and each event another mod adds (see [For mod authors](#for-mod-authors)), with a row for its mood penalty and one for its opinion penalty. Each row has three settings:
+Options > Mod options > Less Rebuff (Configurable) shows each event above, and each event another mod adds (see [For mod authors](#for-mod-authors)), with a row for its mood penalty and one for its opinion penalty. Each row has three settings:
 
 - **Most at once**: how many of the penalty a colonist can have at once, from anyone for mood and about the same person for opinion.
 - **Strength**: how strong the penalty is, from 10% to 200% of the game's own, in steps of 10%.
@@ -64,7 +64,7 @@ Another mod can add romance events to the settings page, or change or remove Les
 Declare a `LessRebuff.RomanceEventDef` in your mod's `Defs`, with `MayRequire` set to Less Rebuff's package ID:
 
 ```xml
-<LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuff">
+<LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
   <defName>MyMod_Jilted</defName>
   <label>jilted</label>
   <description>The colonist's lover left them for someone else.</description>

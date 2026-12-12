@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
 
-  <!-- Mod settings page: Options > Mod options > Less Rebuff. Each _Desc text is a tooltip, as are the ...Tip texts. The
-       events' names and descriptions are their defs' labels and descriptions, in Defs/RomanceEventDefs.xml: translate
-       them with DefInjected/LessRebuff.RomanceEventDef. -->
+  <!-- Mod settings page: Options > Mod options > Less Rebuff (Configurable). Each _Desc text is a tooltip, as are the
+       ...Tip texts. The events' names and descriptions are their defs' labels and descriptions, in
+       Defs/RomanceEventDefs.xml: translate them with DefInjected/LessRebuff.RomanceEventDef. -->
 
   <LessRebuff_Intro>Sets how many of each romance penalty a colonist can have at once, how strong it is and how long it lasts. The default keeps Less Rebuff's original behavior, where mood penalties don't stack and opinion penalties stack as in the game.</LessRebuff_Intro>
 
